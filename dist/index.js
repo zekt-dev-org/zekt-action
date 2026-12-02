@@ -30257,6 +30257,8 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.DEFAULT_WAIT_TIMEOUT_MINUTES = void 0;
+exports.parseWaitTimeoutMinutes = parseWaitTimeoutMinutes;
 exports.runOrchestration = runOrchestration;
 const core = __importStar(__nccwpck_require__(7484));
 const github = __importStar(__nccwpck_require__(3228));
@@ -30265,6 +30267,28 @@ const terminal_statuses_1 = __nccwpck_require__(8846);
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
 const POLL_INTERVAL_MS = 30_000;
+/**
+ * How long `wait: true` polls when `wait-timeout-minutes` is not set. It must stay below the 360-minute job limit of
+ * GitHub-hosted runners: past it the runner kills the job, so the step never fails with a message and no job summary
+ * is written. The 60 minutes left over are for the job's other steps (checkout, build, the steps that use the
+ * outputs). A plan that needs longer raises the input, and on a self-hosted runner the job's `timeout-minutes` too.
+ */
+exports.DEFAULT_WAIT_TIMEOUT_MINUTES = 300;
+const WAIT_TIMEOUT_RE = /^[1-9][0-9]*$/;
+/**
+ * Reads `wait-timeout-minutes`: empty means the default, anything else must be a whole number of minutes, 1 or
+ * more. Any other value refuses the run by name: reading "30m" or "1.5" as something would set a bound the caller
+ * never chose.
+ */
+function parseWaitTimeoutMinutes(raw) {
+    const value = (raw ?? '').trim();
+    if (value === '')
+        return exports.DEFAULT_WAIT_TIMEOUT_MINUTES;
+    if (!WAIT_TIMEOUT_RE.test(value)) {
+        throw new Error(`"wait-timeout-minutes" must be a whole number of minutes, 1 or more (got "${raw}")`);
+    }
+    return Number(value);
+}
 // Pattern to detect GitHub Actions step references that get evaluated on the runner
 // before zekt-action ever sees them — these should use $zekt{{ steps.… }} instead.
 const BAD_TEMPLATE_PATTERN = /\$\{\{\s*steps\./;
@@ -30503,6 +30527,9 @@ async function runOrchestration(inputs, oidcToken) {
     core.info(`✅ Orchestration payload validated — ${orchestrationPayload.services.length} step(s)`);
     // 2a. Warn on ${{ steps.… }} patterns — GitHub Actions eats these before we see them
     warnOnBadTemplatePatterns(orchestrationPayload);
+    // 2b. Read the wait bound before submitting: a refused input must not leave an orchestration running that this
+    //     run then does not wait for.
+    const waitTimeoutMinutes = inputs.wait ? parseWaitTimeoutMinutes(inputs.waitTimeoutMinutes) : 0;
     // 3. Build request — payload.execution_mode wins over the action input
     const effectiveMode = orchestrationPayload.execution_mode ?? inputs.executionMode;
     const request = {
@@ -30546,65 +30573,97 @@ async function runOrchestration(inputs, oidcToken) {
         core.info(`All ${request.services.length} steps were excluded by their conditions; nothing was sent.`);
     }
     // 5. Optionally wait for completion
-    let finalStatus;
+    let poll;
     if (inputs.wait) {
-        finalStatus = await pollUntilTerminal(inputs.orchestrationApiUrl, oidcToken, repository, executionId, request);
+        poll = await pollUntilTerminal(inputs.orchestrationApiUrl, oidcToken, repository, executionId, request, waitTimeoutMinutes);
     }
-    // 6. Write job summary — before the throw below (F2), so a failed or timed-out
-    //    orchestration has a summary too. It is the surface a human reads to see
-    //    which step ended how, which is exactly the failing case.
-    await writeOrchestrationSummary(executionId, request, inputs.wait, finalStatus);
-    // 7. A non-completed terminal status fails the run, now that the summary exists.
+    const finalStatus = poll?.response;
+    // 6. Write job summary — before the throws below (F2), so a failed or timed-out
+    //    orchestration, or a wait that stopped short, has a summary too. It is the
+    //    surface a human reads to see which step ended how, which is exactly the
+    //    failing case.
+    await writeOrchestrationSummary(executionId, request, inputs.wait, finalStatus, poll?.stopped);
+    // 7. A wait that stopped before a terminal status fails the run.
+    if (poll?.stopped) {
+        core.error(poll.stopped);
+        throw new Error(poll.stopped);
+    }
+    // 8. A non-completed terminal status fails the run, now that the summary exists.
     if (finalStatus && finalStatus.status !== 'completed') {
         core.error(`Orchestration ${executionId} ended with status: ${finalStatus.status}`);
         throw new Error(`Orchestration ended with status: ${finalStatus.status}`);
     }
 }
-// ============================================================================
-// Poll loop
-// ============================================================================
 /**
  * Polls until the execution reaches a terminal status and returns that status
  * response. Deliberately does not throw on a failed execution: the caller writes
  * the job summary from this response first, then fails the run (F2).
+ *
+ * The poll has two bounds besides the terminal set, because the set alone is a
+ * promise about every status Core will ever write: a status in neither the
+ * terminal nor the non-terminal set stops it at once, and so does the deadline.
+ * Either way the orchestration itself is left running in Zekt; only the wait ends.
  */
-async function pollUntilTerminal(apiUrl, oidcToken, repository, executionId, request) {
-    core.info(`Polling orchestration status for ${executionId} (every 30s) ...`);
-    while (true) {
-        const statusResponse = await (0, api_client_1.getOrchestrationStatus)(apiUrl, oidcToken, repository, executionId);
+async function pollUntilTerminal(apiUrl, oidcToken, repository, executionId, request, timeoutMinutes) {
+    core.info(`Polling orchestration status for ${executionId} (every 30s, for up to ${minutes(timeoutMinutes)}) ...`);
+    const deadline = Date.now() + timeoutMinutes * 60_000;
+    const poll = () => (0, api_client_1.getOrchestrationStatus)(apiUrl, oidcToken, repository, executionId);
+    let statusResponse = await poll();
+    while (!terminal_statuses_1.TERMINAL_STATUSES.has(statusResponse.status)) {
         const status = statusResponse.status;
-        if (terminal_statuses_1.TERMINAL_STATUSES.has(status)) {
-            core.setOutput('execution_status', status);
-            const steps = statusResponse.steps ?? [];
-            // Write each step's outputs as step_{step_id}_outputs_{field}=value
-            for (const step of steps) {
-                for (const [field, value] of Object.entries(step.outputs ?? {})) {
-                    core.setOutput(`step_${step.step_id}_outputs_${field}`, String(value));
-                }
-            }
-            // spec 162 (ZA5): a step's status, so a workflow can tell an excluded step
-            // from one that ran and reported nothing — both write no outputs.
-            for (const step of steps) {
-                core.setOutput(`step_${step.step_id}_status`, step.status);
-            }
-            // Always present under wait: an unset output and an empty one are the same
-            // thing in a workflow expression, so "0" is the only usable contract.
-            core.setOutput('excluded_steps', String(statusResponse.excluded_steps ?? 0));
-            logExclusions(steps);
-            warnIfConditionsIgnored(request, steps);
-            if (status === 'completed') {
-                core.info(`✅ Orchestration completed — execution_id: ${executionId}`);
-            }
-            return statusResponse;
+        if (!terminal_statuses_1.NON_TERMINAL_STATUSES.has(status)) {
+            return {
+                response: statusResponse,
+                stopped: `Orchestration ${executionId} reported status '${status}', which this version of zekt-action does not ` +
+                    'know, so it stopped waiting instead of polling a status that may never change. The orchestration was ' +
+                    'not cancelled. Update zekt-action to the latest v3 release.',
+            };
+        }
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+            return {
+                response: statusResponse,
+                stopped: `Stopped waiting for orchestration ${executionId} after ${minutes(timeoutMinutes)} ` +
+                    `(wait-timeout-minutes); its last status was '${status}'. The orchestration was not cancelled and ` +
+                    'continues in Zekt.',
+            };
         }
         core.info(`Status: ${status} — waiting 30s ...`);
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+        // The last sleep is cut to the deadline, so a slow status call cannot push the final poll a whole interval late.
+        await new Promise((resolve) => setTimeout(resolve, Math.min(POLL_INTERVAL_MS, remaining)));
+        statusResponse = await poll();
     }
+    const status = statusResponse.status;
+    core.setOutput('execution_status', status);
+    const steps = statusResponse.steps ?? [];
+    // Write each step's outputs as step_{step_id}_outputs_{field}=value
+    for (const step of steps) {
+        for (const [field, value] of Object.entries(step.outputs ?? {})) {
+            core.setOutput(`step_${step.step_id}_outputs_${field}`, String(value));
+        }
+    }
+    // spec 162 (ZA5): a step's status, so a workflow can tell an excluded step
+    // from one that ran and reported nothing — both write no outputs.
+    for (const step of steps) {
+        core.setOutput(`step_${step.step_id}_status`, step.status);
+    }
+    // Always present under wait: an unset output and an empty one are the same
+    // thing in a workflow expression, so "0" is the only usable contract.
+    core.setOutput('excluded_steps', String(statusResponse.excluded_steps ?? 0));
+    logExclusions(steps);
+    warnIfConditionsIgnored(request, steps);
+    if (status === 'completed') {
+        core.info(`✅ Orchestration completed — execution_id: ${executionId}`);
+    }
+    return { response: statusResponse };
+}
+function minutes(n) {
+    return n === 1 ? '1 minute' : `${n} minutes`;
 }
 // ============================================================================
 // Job summary
 // ============================================================================
-async function writeOrchestrationSummary(executionId, request, waited, finalStatus) {
+async function writeOrchestrationSummary(executionId, request, waited, finalStatus, stopped) {
     const byId = new Map((finalStatus?.steps ?? []).map((s) => [s.step_id, s]));
     // spec 162 (R1): conditions are opt-in, so a plan that uses none gets the
     // summary it got in 3.2.0 — the column appears only once a step carries a
@@ -30640,7 +30699,10 @@ async function writeOrchestrationSummary(executionId, request, waited, finalStat
         ['Waited for Completion', waited ? 'Yes' : 'No (fire-and-forget)'],
     ];
     if (finalStatus) {
-        overview.push(['Execution Status', finalStatus.status]);
+        // String(): a wait stopped on a missing status still gets its summary.
+        overview.push(['Execution Status', String(finalStatus.status)]);
+        if (stopped)
+            overview.push(['Stopped Waiting', stopped]);
         // Only when something was actually excluded: an unconditioned plan's
         // overview is the one it had before this release.
         if ((finalStatus.excluded_steps ?? 0) > 0) {
@@ -30819,17 +30881,21 @@ async function encryptPayload(payload, consumerKeys) {
 
 "use strict";
 
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.TERMINAL_STATUSES = void 0;
 /**
- * The orchestration execution statuses that end a `wait: true` poll: every status Core treats as terminal.
+ * The orchestration execution statuses, as Core writes them, split by what a `wait: true` poll does with each.
  *
- * Core's set is the contract fixture `__tests__/fixtures/orchestration-terminal-statuses.json`, a byte-identical copy
- * of zektMainWeb's `backend/api/CustomerApi.Tests/Contracts/orchestration-terminal-statuses.json`, and
- * `__tests__/terminal-statuses.test.ts` keeps this set equal to it. The poll has no bound of its own, so a terminal
- * status missing here keeps a run polling until GitHub's job timeout, on the customer's minutes.
+ * Core's lists are the contract fixture `__tests__/fixtures/orchestration-terminal-statuses.json`, a byte-identical
+ * copy of zektMainWeb's `backend/api/CustomerApi.Tests/Contracts/orchestration-terminal-statuses.json`, and
+ * `__tests__/terminal-statuses.test.ts` keeps both sets equal to it. A status in neither set fails the step by name
+ * rather than being polled: a status the action does not know may never change again, and polling it would run until
+ * GitHub's job limit on the customer's minutes.
  */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.NON_TERMINAL_STATUSES = exports.TERMINAL_STATUSES = void 0;
+/** Statuses that end the poll. Every one but `completed` fails the step. */
 exports.TERMINAL_STATUSES = new Set(['completed', 'failed', 'timed_out', 'cancelled']);
+/** Statuses that keep the poll going, until `wait-timeout-minutes`. */
+exports.NON_TERMINAL_STATUSES = new Set(['pending', 'running']);
 
 
 /***/ }),
@@ -30892,6 +30958,7 @@ function getActionInputs() {
     const orchestrateInput = core.getInput('orchestrate', { required: false });
     const executionMode = core.getInput('execution_mode', { required: false }) || 'sequential';
     const waitInput = core.getInput('wait', { required: false });
+    const waitTimeoutMinutes = core.getInput('wait-timeout-minutes', { required: false });
     const shield = shieldInput === 'true';
     const orchestrate = orchestrateInput === 'true';
     const wait = waitInput === 'true';
@@ -30904,6 +30971,7 @@ function getActionInputs() {
         orchestrate,
         executionMode,
         wait,
+        waitTimeoutMinutes,
     };
 }
 /**
@@ -30955,7 +31023,7 @@ function readOrchestrationStepRef() {
  */
 function extractWorkflowPath(context) {
     // Use workflow_ref if available (GitHub Actions context)
-    // @ts-ignore - workflow_ref exists in runtime context but not in types
+    // @ts-expect-error - workflow_ref exists in runtime context but not in types
     const workflowRef = context.workflow_ref || '';
     // Format: owner/repo/.github/workflows/file.yml@ref
     const match = workflowRef.match(/\.github\/workflows\/[^@]+/);

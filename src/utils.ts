@@ -19,6 +19,7 @@ export function getActionInputs(): ActionInputs {
   const orchestrateInput = core.getInput('orchestrate', { required: false });
   const executionMode = core.getInput('execution_mode', { required: false }) || 'sequential';
   const waitInput = core.getInput('wait', { required: false });
+  const waitTimeoutMinutes = core.getInput('wait-timeout-minutes', { required: false });
 
   const shield = shieldInput === 'true';
   const orchestrate = orchestrateInput === 'true';
@@ -33,6 +34,7 @@ export function getActionInputs(): ActionInputs {
     orchestrate,
     executionMode,
     wait,
+    waitTimeoutMinutes,
   };
 }
 
@@ -94,7 +96,7 @@ export function readOrchestrationStepRef(): OrchestrationStepRef | null {
  */
 export function extractWorkflowPath(context: Context): string {
   // Use workflow_ref if available (GitHub Actions context)
-  // @ts-ignore - workflow_ref exists in runtime context but not in types
+  // @ts-expect-error - workflow_ref exists in runtime context but not in types
   const workflowRef = context.workflow_ref || '';
 
   // Format: owner/repo/.github/workflows/file.yml@ref

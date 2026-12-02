@@ -55,7 +55,8 @@ jobs:
 | `shield` | No | `false` | Enable end-to-end payload encryption |
 | `orchestrate` | No | `false` | When `true`, treat `payload` as a multi-step orchestration plan |
 | `execution_mode` | No | `sequential` | Execution strategy; only evaluated when `orchestrate: true` |
-| `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`) |
+| `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.2 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
+| `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.2+) |
 | `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL (for testing/staging) |
 
 ## Outputs
@@ -66,7 +67,7 @@ jobs:
 | `status` | `orchestrate: false` | `success` or `failed` |
 | `consumers-notified` | `orchestrate: false` | Number of consumers that will receive the event |
 | `execution_id` | `orchestrate: true` | Orchestration execution ID (e.g. `exec-{uuid}`) |
-| `execution_status` | `orchestrate: true` + `wait: true` | Terminal status: `completed` \| `failed` \| `timed_out` \| `cancelled` |
+| `execution_status` | `orchestrate: true` + `wait: true` | Terminal status: `completed` \| `failed` \| `timed_out` \| `cancelled`. Not set when the wait stopped on an unknown status or on `wait-timeout-minutes` |
 | `step_{step_id}_outputs_{field}` | `orchestrate: true` + `wait: true` | Individual step output values |
 | `step_{step_id}_status` | `orchestrate: true` + `wait: true` | Terminal status of that step: `completed` \| `excluded` \| `failed` \| `skipped` \| `timed_out` |
 | `excluded_steps` | `orchestrate: true` + `wait: true` | Number of steps excluded by their conditions. Always written — `0` when none were |
@@ -347,7 +348,46 @@ jobs:
           echo "Resource group:  ${{ steps.orch.outputs.step_create-rg_outputs_resource_group_name }}"
 ```
 
-> ⏳ **Timeout:** When `wait: true`, the action polls every 30 seconds with no internal timeout cap. Set `timeout-minutes` on your job or step if you need a hard limit.
+#### How long `wait: true` waits
+
+With `wait: true` the action polls every 30 seconds and stops at the first of:
+
+- **A terminal status** — `completed` ends the step successfully; `failed`, `timed_out` and `cancelled` write the job
+  summary and fail the step with `Orchestration ended with status: <status>`.
+- **A status this version does not know** — anything other than `pending`, `running` or the four terminal statuses.
+  The step fails at once with a message naming the status, instead of polling a status that may never change.
+  Updating to the latest v3 release is the fix.
+- **`wait-timeout-minutes`** (default `300`) — the step fails with a message naming the last status.
+
+In the last two cases the job summary is still written, `execution_status` is not set, and the orchestration itself
+is **not cancelled**: it carries on in Zekt; only the wait ends.
+
+The default of 300 minutes stays below the 360-minute job limit of GitHub-hosted runners, so the step fails with a
+message and a summary rather than the runner killing the job, and leaves an hour for the job's other steps. A plan
+that needs longer raises `wait-timeout-minutes`; past 360 that only helps on a self-hosted runner whose job
+`timeout-minutes` is raised too.
+
+```yaml
+      - uses: zekt-dev-org/zekt-action@v3
+        with:
+          orchestrate: true
+          wait: true
+          wait-timeout-minutes: 90   # whole minutes, 1 or more
+          payload: ...
+```
+
+#### Minimum version for `wait: true`
+
+**Orchestration with `wait: true` needs v3.3.2 or later.** `@v3` resolves to the latest v3 release. Older pins have
+no bound on the wait of their own:
+
+| Pin | What `wait: true` can do |
+|-----|--------------------------|
+| `@v3.0.0` – `@v3.3.0` | Poll a **cancelled** orchestration, or a status it does not know, every 30 seconds until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls |
+| `@v3.3.1` | Stops on `cancelled`, but still polls a status it does not know until the 6-hour limit; no `wait-timeout-minutes` |
+| `@v2`, any `v2.x` | Nothing: v2 has no `orchestrate` or `wait` inputs, so it never submits an orchestration (GitHub only warns about the unexpected inputs). No v2 release will add orchestration or this fix |
+
+Move such pins to `@v3`, or to `@v3.3.2` or later if you pin exact versions.
 
 #### Per-Step Owner Override
 
@@ -634,6 +674,9 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 ### From v2.x to v3.0.0
 
 ✅ **100% backward compatible** — no changes required for existing workflows.
+
+Orchestration with `wait: true` needs **v3.3.2 or later** (see
+[Minimum version for `wait: true`](#minimum-version-for-wait-true)); v2 has no orchestration at all.
 
 v3.0.0 adds orchestration as an **opt-in** capability. Existing `event-type` + `payload` workflows continue to work without modification.
 

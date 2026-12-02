@@ -46,8 +46,18 @@ inputs:
       When true (and orchestrate: true), the action blocks after submitting the
       orchestration, polling every 30 seconds until the execution reaches a terminal
       state (completed, failed, timed_out, cancelled). Step outputs are then written to GITHUB_OUTPUT.
+      A status other than those and pending/running fails the step at once, naming it.
+      Needs v3.3.2 or later: older v3 releases can poll until GitHub's 6-hour job limit.
     required: false
     default: 'false'
+  wait-timeout-minutes:
+    description: >
+      With wait: true, stop waiting after this many whole minutes (1 or more) and fail
+      the step, naming the last status. The orchestration is not cancelled. The default
+      stays below the 360-minute job limit of GitHub-hosted runners, so the step fails
+      with a message and a job summary instead of the runner killing the job.
+    required: false
+    default: '300'
 
 outputs:
   event-id:
@@ -59,7 +69,7 @@ outputs:
   execution_id:
     description: 'Orchestration execution ID returned by the Zekt backend. Only set when orchestrate: true.'
   execution_status:
-    description: 'Terminal status of the orchestration: completed | failed | timed_out | cancelled. Only set when orchestrate: true AND wait: true.'
+    description: 'Terminal status of the orchestration: completed | failed | timed_out | cancelled. Only set when orchestrate: true AND wait: true, and not when the wait stopped on an unknown status or on wait-timeout-minutes.'
   excluded_steps:
     description: >
       Number of steps excluded by their conditions (spec 162), as a string.

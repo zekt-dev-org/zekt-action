@@ -7,6 +7,8 @@ export interface ActionInputs {
     orchestrate: boolean;
     executionMode: string;
     wait: boolean;
+    /** The raw `wait-timeout-minutes` input; read only under `wait: true` (see parseWaitTimeoutMinutes). */
+    waitTimeoutMinutes?: string;
 }
 export interface ShieldKeysRequest {
     repository: string;

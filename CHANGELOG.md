@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**v3.3.2 is the minimum version for orchestration with `wait: true`.** Workflows pinned to `@v3.3.0` and older can poll a cancelled orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit; `@v3.3.1` still polls a status it does not know. `@v3` gets this release on its next run. v2 has no orchestration (`orchestrate` and `wait` are not v2 inputs), so no v2 release follows.
+
+### Fixed
+- **`wait: true` fails the step on a status it does not know, instead of polling it.** The poll used to stop only on a terminal status, so any other value Core returned (a status added after this release, or a malformed response) was polled until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls. Now only `pending` and `running` keep the poll going; anything else writes the job summary and fails the step with a message naming the status. Both lists come from Core's contract fixture (`__tests__/fixtures/orchestration-terminal-statuses.json`, which now lists the non-terminal statuses too) and are tested against it.
+
+### Added
+- **`wait-timeout-minutes`** (default `300`): with `wait: true`, stop waiting after this many whole minutes and fail the step, naming the last status. The default stays below the 360-minute job limit of GitHub-hosted runners, so the step fails with a message and a job summary rather than the runner killing the job, and leaves an hour for the job's other steps. A value that is not a whole number of minutes, 1 or more, fails the run before anything is submitted. The orchestration is not cancelled when the wait ends: it carries on in Zekt.
+
+### Changed
+- `execution_status` is not set when the wait stopped on an unknown status or on `wait-timeout-minutes`; the job summary's overview gains a `Stopped Waiting` row in those cases.
+
 ## [3.3.1] - 2026-11-26
 
 ### Fixed
