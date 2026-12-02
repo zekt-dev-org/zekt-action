@@ -72,12 +72,7 @@ jobs:
 | `step_{step_id}_status` | `orchestrate: true` + `wait: true` | Terminal status of that step: `completed` \| `excluded` \| `failed` \| `skipped` \| `timed_out` |
 | `excluded_steps` | `orchestrate: true` + `wait: true` | Number of steps excluded by their conditions. Always written — `0` when none were |
 
-> **Step ids with a dash need bracket access.** A `step_id` may contain `-`, which a dotted expression cannot
-> address: write `${{ steps.zekt.outputs['step_my-step_status'] }}`, not
-> `${{ steps.zekt.outputs.step_my-step_status }}`. The same applies to
-> `step_{step_id}_outputs_{field}`.
->
-> A `step_id` may also contain `_`, which means two different steps can in principle produce the same
+> **A `step_id` may contain `_`**, which means two different steps can in principle produce the same
 > `step_{step_id}_outputs_{field}` name (step `a_outputs_b` with no outputs, and step `a` with a field `b`). That
 > ambiguity predates these outputs and `step_{step_id}_status` does not widen it; avoid `_outputs_` inside a step id.
 

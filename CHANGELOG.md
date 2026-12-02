@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **3.3.3 adds one warning and changes nothing else about what the action sends.** It warns when a run would Shield-encrypt orchestration step outputs, deprecates the `consumers-notified` output in the documentation, corrects the user agent the Shield key request sends, and pins two more of Core's contract fixtures. `@v3` gets this release on its next run.
 
+### Fixed
+- **The README no longer claims that a `step_id` containing `-` needs bracket access.** It told readers to write `${{ steps.zekt.outputs['step_my-step_status'] }}` because `${{ steps.zekt.outputs.step_my-step_status }}` would not work. Both work: a GitHub expression may dereference a property with a dot when the name starts with a letter or `_` and contains only alphanumerics, `-` or `_`, which is why GitHub's own `strategy.job-index` reads that way. The advice was wrong, not merely redundant, and has been in the README since 3.3.0. The genuine caveat about `_` in a step id is unchanged.
+
 ### Deprecated
 - **`consumers-notified`** — removed in the next major version. Zekt no longer answers a consumer count, so the output reads `0`. The id to use is `event-id`, which carries the event's correlation id — the value consumers receive as `zekt.correlationId`. The output and its job summary row still exist, so nothing pinned to `@v3` breaks.
 
