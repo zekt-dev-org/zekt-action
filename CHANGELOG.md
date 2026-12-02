@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-12-02
+
 **v3.3.2 is the minimum version for orchestration with `wait: true`.** Workflows pinned to `@v3.3.0` and older can poll a cancelled orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit; `@v3.3.1` still polls a status it does not know. `@v3` gets this release on its next run. v2 has no orchestration (`orchestrate` and `wait` are not v2 inputs), so no v2 release follows.
 
 ### Fixed
