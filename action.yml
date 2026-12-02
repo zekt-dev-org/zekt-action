@@ -21,7 +21,12 @@ inputs:
     required: false
     default: 'https://fxdevzektapp.azurewebsites.net'
   shield:
-    description: 'Enable end-to-end encryption of payload (requires consumers with Shield enabled)'
+    description: >
+      Enable end-to-end encryption of payload (requires consumers with Shield enabled).
+      Leave it unset when reporting orchestration step outputs: with no event-type the
+      payload is encrypted for this repository's own Shield subscribers, not for the
+      repository that requested the step, which then cannot decrypt it. v3.3.3 and later
+      warn in that case. Shield does not cover step outputs.
     required: false
     default: 'false'
   orchestration-api-url:

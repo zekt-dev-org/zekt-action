@@ -5,14 +5,16 @@
 
 jest.mock('@actions/core', () => {
   const infos: string[] = [];
+  const warnings: string[] = [];
   const outputs: Record<string, string> = {};
   const inputValues: Record<string, string> = {};
   return {
     __infos: infos,
+    __warnings: warnings,
     __outputs: outputs,
     __inputValues: inputValues,
     info: (msg: string) => infos.push(msg),
-    warning: () => undefined,
+    warning: (msg: string) => warnings.push(msg),
     error: () => undefined,
     debug: () => undefined,
     setOutput: (name: string, value: unknown) => {
@@ -64,6 +66,9 @@ jest.mock('../src/orchestrate', () => ({
 }));
 
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 import { run } from '../src/main';
 import { getConsumerKeys } from '../src/shield';
@@ -72,6 +77,7 @@ import { EventRequest, ShieldEnvelope } from '../src/types';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const core = require('@actions/core') as {
   __infos: string[];
+  __warnings: string[];
   __outputs: Record<string, string>;
   __inputValues: Record<string, string>;
 };
@@ -97,6 +103,7 @@ function spkiPublicKey(): string {
 
 beforeEach(() => {
   core.__infos.length = 0;
+  core.__warnings.length = 0;
   for (const key of Object.keys(core.__outputs)) delete core.__outputs[key];
   for (const key of Object.keys(core.__inputValues)) delete core.__inputValues[key];
   http.__post.mockReset();
@@ -217,5 +224,65 @@ describe('POST /api/shield/keys', () => {
     http.__post.mockResolvedValue(httpResponse(200, JSON.stringify({ ok: true })));
 
     await expect(call()).rejects.toThrow(/missing "keys" field/);
+  });
+});
+
+describe('Shield on an orchestration step-output report', () => {
+  function stepRefEvent(): string {
+    const filePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zekt-event-')), 'event.json');
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        client_payload: { _zekt: { orchestration: { executionId: 'exec-abc123', stepId: 'create-sub' } } },
+      }),
+      'utf-8'
+    );
+    return filePath;
+  }
+
+  /** The warning this suite is about, picked out of anything else @actions/core was told. */
+  const shieldWarnings = (): string[] =>
+    core.__warnings.filter((w) => /Shield does not cover step outputs/.test(w));
+
+  beforeEach(() => {
+    process.env.GITHUB_EVENT_NAME = 'repository_dispatch';
+    process.env.GITHUB_EVENT_PATH = stepRefEvent();
+    core.__inputValues['shield'] = 'true';
+    http.__post.mockResolvedValue(
+      httpResponse(200, JSON.stringify({ keys: [{ consumerId: 'cust-000003', publicKey: spkiPublicKey() }] }))
+    );
+  });
+
+  it('warns that the requester cannot decrypt it, and still reports the step output', async () => {
+    delete core.__inputValues['event-type'];
+
+    await run();
+
+    expect(shieldWarnings()).toHaveLength(1);
+    expect(shieldWarnings()[0]).toMatch(/reports orchestration step outputs/);
+    expect(shieldWarnings()[0]).toMatch(/cannot decrypt/);
+    const sent = apiClient.sendEvent.mock.calls[0][2] as EventRequest;
+    expect(sent.eventType).toBe('orchestration-step-output');
+    expect((sent.payload as ShieldEnvelope).type).toBe('zekt-shield-envelope');
+    expect(sent.orchestration_step_ref).toEqual({ execution_id: 'exec-abc123', step_id: 'create-sub' });
+  });
+
+  it('does not warn when the step output goes in plaintext', async () => {
+    delete core.__inputValues['event-type'];
+    delete core.__inputValues['shield'];
+
+    await run();
+
+    expect(shieldWarnings()).toHaveLength(0);
+    const sent = apiClient.sendEvent.mock.calls[0][2] as EventRequest;
+    expect(sent.payload).toEqual({});
+  });
+
+  it('does not warn on a Shield broadcast, which names an event-type', async () => {
+    core.__inputValues['event-type'] = 'deployment';
+
+    await run();
+
+    expect(shieldWarnings()).toHaveLength(0);
   });
 });

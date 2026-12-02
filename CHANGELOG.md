@@ -9,12 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.3.3] - 2026-12-02
 
-**3.3.3 changes no behaviour of the action itself.** It deprecates the `consumers-notified` output in the documentation, corrects the user agent the Shield key request sends, and pins two more of Core's contract fixtures. `@v3` gets this release on its next run; there is no reason to move a pin for it.
+**3.3.3 adds one warning and changes nothing else about what the action sends.** It warns when a run would Shield-encrypt orchestration step outputs, deprecates the `consumers-notified` output in the documentation, corrects the user agent the Shield key request sends, and pins two more of Core's contract fixtures. `@v3` gets this release on its next run.
 
 ### Deprecated
 - **`consumers-notified`** — removed in the next major version. Zekt no longer answers a consumer count, so the output reads `0`. The id to use is `event-id`, which carries the event's correlation id — the value consumers receive as `zekt.correlationId`. The output and its job summary row still exist, so nothing pinned to `@v3` breaks.
 
 ### Added
+- **A warning when `shield: true` would encrypt orchestration step outputs.** A run that reports a step's outputs has no `event-type`, and Shield encrypts the payload with the keys `POST /api/shield/keys` answers for the repository the action runs in — that provider's own Shield subscribers. The repository that requested the step is not among them, so it receives an envelope it holds no key for, and the step's outputs are unusable downstream. The run still reports the output and still succeeds; the warning names the cause and says to report step outputs in plaintext. `v3.3.2` and older encrypt silently. The `shield` input and the provider-workflow section of the README say the same.
 - Two more of Core's contract fixtures are copied into `__tests__/fixtures/` and tested against. `events-receive-response.json` pins the field names of the `POST /api/events/receive` 200 body, so a rename on either side cannot quietly empty the `event-id` output. `shield-envelope.json` pins the Shield envelope's wire shape, its 12-byte IV and 16-byte auth tag, the `consumerId` recipient keys, and that a consumer public key must be SPKI and not PKCS#1.
 
 ## [3.3.2] - 2026-12-02

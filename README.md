@@ -52,7 +52,7 @@ jobs:
 |-------|----------|---------|-------------|
 | `event-type` | When `orchestrate: false` | — | The event type to send (e.g. `deployment`, `release`) |
 | `payload` | No | `{}` | JSON event payload **or** orchestration plan (see [Orchestration](#orchestration)) |
-| `shield` | No | `false` | Enable end-to-end payload encryption |
+| `shield` | No | `false` | Enable end-to-end payload encryption. Not for orchestration step outputs: see [Provider Workflow: Reporting Outputs Back to Zekt](#provider-workflow-reporting-outputs-back-to-zekt) |
 | `orchestrate` | No | `false` | When `true`, treat `payload` as a multi-step orchestration plan |
 | `execution_mode` | No | `sequential` | Execution strategy; only evaluated when `orchestrate: true` |
 | `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.2 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
@@ -605,6 +605,12 @@ jobs:
 ```
 
 The fields you put in `payload` become the step's outputs in the orchestration — available as `$zekt{{ steps.create-sub.outputs.subscription_id }}` in any downstream step's `input` on the consumer side. (The `${{ steps.work.outputs.… }}` above is a plain GitHub reference to this workflow's own step, which is correct here — see [Cross-Step Output References](#cross-step-output-references).)
+
+> **Report step outputs in plaintext — Shield does not cover them.** Leave `shield` unset here. A report has no
+> `event-type`, and Shield encrypts the payload with the keys `POST /api/shield/keys` answers for the repository the
+> action runs in — this provider's own Shield subscribers. The repository that requested the step is not among them,
+> so it receives an envelope it holds no key for and the step's outputs are unusable downstream. **v3.3.3 and later
+> warn** when a run does this; `v3.3.2` and older encrypt silently.
 
 #### Supporting both orchestrated and direct dispatches
 
