@@ -61,9 +61,21 @@ export interface EventRequest {
   orchestration_step_ref?: OrchestrationStepRef | null;
 }
 
+/**
+ * The 200 body of POST /api/events/receive. The field names are Core's exactly —
+ * JSON.parse is case-sensitive — and are pinned by
+ * __tests__/fixtures/events-receive-response.json, a byte-identical copy of Core's
+ * contract fixture. KP-ACTION-04.
+ */
 export interface EventResponse {
   success?: boolean;
+  /** The event's correlation id; the value consumers receive as `zekt.correlationId`. */
   eventId?: string;
+  /**
+   * @deprecated Core does not answer a consumer count, so the `consumers-notified`
+   * output reads `0`. The output is kept for compatibility and is removed in the
+   * next major version.
+   */
   consumersNotified?: number;
   message?: string;
   error?: string;

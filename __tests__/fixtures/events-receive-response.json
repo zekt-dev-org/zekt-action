@@ -1,0 +1,13 @@
+{
+  "description": "The 200 body of POST /api/events/receive (EventReceiverFunction). zekt-action parses it as EventResponse (src/types.ts) and sets its event-id output from eventId (src/main.ts); JSON.parse is case-sensitive, so the names are exact. eventId is the event's correlation id, the value consumers receive as zekt.correlationId. consumersNotified is not answered: the action deprecates its consumers-notified output. KP-ACTION-04.",
+  "fields": {
+    "success": "boolean",
+    "eventId": "string",
+    "correlationId": "string",
+    "message": "string",
+    "runId": "string",
+    "stepId": "string"
+  },
+  "eventIdIs": "correlationId",
+  "absent": ["consumersNotified"]
+}

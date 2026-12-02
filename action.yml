@@ -61,11 +61,15 @@ inputs:
 
 outputs:
   event-id:
-    description: 'The unique ID of the sent event'
+    description: >
+      The correlation id of the sent event — the value consumers receive as
+      zekt.correlationId. Only set when orchestrate: false.
   status:
     description: 'Status of the event submission (success/failed)'
   consumers-notified:
-    description: 'Number of consumers that will receive this event'
+    description: >
+      Deprecated — removed in the next major version. Zekt no longer answers a
+      consumer count, so this output is always 0. Only set when orchestrate: false.
   execution_id:
     description: 'Orchestration execution ID returned by the Zekt backend. Only set when orchestrate: true.'
   execution_status:

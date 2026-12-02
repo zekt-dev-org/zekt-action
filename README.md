@@ -63,9 +63,9 @@ jobs:
 
 | Output | Set when | Description |
 |--------|----------|-------------|
-| `event-id` | `orchestrate: false` | Unique ID of the sent event |
+| `event-id` | `orchestrate: false` | The correlation id of the sent event — the value consumers receive as `zekt.correlationId` |
 | `status` | `orchestrate: false` | `success` or `failed` |
-| `consumers-notified` | `orchestrate: false` | Number of consumers that will receive the event |
+| `consumers-notified` | `orchestrate: false` | **Deprecated — removed in the next major version.** Zekt no longer answers a consumer count, so this is `0`. |
 | `execution_id` | `orchestrate: true` | Orchestration execution ID (e.g. `exec-{uuid}`) |
 | `execution_status` | `orchestrate: true` + `wait: true` | Terminal status: `completed` \| `failed` \| `timed_out` \| `cancelled`. Not set when the wait stopped on an unknown status or on `wait-timeout-minutes` |
 | `step_{step_id}_outputs_{field}` | `orchestrate: true` + `wait: true` | Individual step output values |
@@ -128,6 +128,7 @@ jobs:
   run: |
     echo "Event ID: ${{ steps.zekt.outputs.event-id }}"
     echo "Status: ${{ steps.zekt.outputs.status }}"
+    # consumers-notified is deprecated and removed in the next major version: it is always 0.
     echo "Consumers: ${{ steps.zekt.outputs.consumers-notified }}"
 ```
 

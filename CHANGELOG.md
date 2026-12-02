@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+- **`consumers-notified`** — removed in the next major version. Zekt no longer answers a consumer count, so the output reads `0`. The id to use is `event-id`, which carries the event's correlation id — the value consumers receive as `zekt.correlationId`. The output and its job summary row still exist, so nothing pinned to `@v3` breaks.
+
+### Added
+- Two more of Core's contract fixtures are copied into `__tests__/fixtures/` and tested against. `events-receive-response.json` pins the field names of the `POST /api/events/receive` 200 body, so a rename on either side cannot quietly empty the `event-id` output. `shield-envelope.json` pins the Shield envelope's wire shape, its 12-byte IV and 16-byte auth tag, the `consumerId` recipient keys, and that a consumer public key must be SPKI and not PKCS#1.
+
 ## [3.3.2] - 2026-12-02
 
 **v3.3.2 is the minimum version for orchestration with `wait: true`.** Workflows pinned to `@v3.3.0` and older can poll a cancelled orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit; `@v3.3.1` still polls a status it does not know. `@v3` gets this release on its next run. v2 has no orchestration (`orchestrate` and `wait` are not v2 inputs), so no v2 release follows.
