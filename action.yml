@@ -52,7 +52,7 @@ inputs:
       orchestration, polling every 30 seconds until the execution reaches a terminal
       state (completed, failed, timed_out, cancelled). Step outputs are then written to GITHUB_OUTPUT.
       A status other than those and pending/running fails the step at once, naming it.
-      Needs v3.3.2 or later: older v3 releases can poll until GitHub's 6-hour job limit.
+      Needs v3.3.3 or later: older v3 releases can poll until GitHub's 6-hour job limit.
     required: false
     default: 'false'
   wait-timeout-minutes:

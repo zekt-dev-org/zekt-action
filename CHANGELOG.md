@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.4] - 2026-12-02
+
+**Documentation only: every version number the action quotes is now one that exists.** 3.3.2 was built and its CHANGELOG section dated, but it was never tagged and never released; its changes reached users in 3.3.3. The README and `action.yml` went out in 3.3.3 still naming v3.3.2 as the minimum for `wait: true` and telling anyone who pins exact versions to move to `@v3.3.2`, which does not resolve. Nothing in the action's behaviour changes.
+
+### Fixed
+- **The minimum version for `wait: true` reads v3.3.3**, in the README's input table, its "Minimum version for `wait: true`" section, the compatibility note near the end, and `action.yml`'s `wait` description. The pin advice now says `@v3` or `@v3.3.3` and states outright that there is no `@v3.3.2`.
+- The `wait-timeout-minutes` row reads `v3.3.3+`.
+- The Shield step-output note said `v3.3.2` and older encrypt silently; it now says every earlier release does, since 3.3.2 is not a release anyone can pin.
+- The 3.3.2 section of this file opens by saying it was never released and that its content shipped in 3.3.3.
+- The user agent is `zekt-action/3.3.4` on both the event and Shield key calls.
+
 ## [3.3.3] - 2026-12-02
 
 **3.3.3 adds one warning and changes nothing else about what the action sends.** It warns when a run would Shield-encrypt orchestration step outputs, deprecates the `consumers-notified` output in the documentation, corrects the user agent the Shield key request sends, and pins two more of Core's contract fixtures. `@v3` gets this release on its next run.
@@ -23,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.3.2] - 2026-12-02
 
-**v3.3.2 is the minimum version for orchestration with `wait: true`.** Workflows pinned to `@v3.3.0` and older can poll a cancelled orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit; `@v3.3.1` still polls a status it does not know. `@v3` gets this release on its next run. v2 has no orchestration (`orchestrate` and `wait` are not v2 inputs), so no v2 release follows.
+**Never released.** 3.3.2 got no Git tag and no GitHub release, and everything below first shipped in 3.3.3. `@v3.3.2` does not resolve — use `@v3` or `@v3.3.3`, which is the minimum version for orchestration with `wait: true`. Workflows pinned to `@v3.3.0` and older can poll a cancelled orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit; `@v3.3.1` still polls a status it does not know. v2 has no orchestration (`orchestrate` and `wait` are not v2 inputs), so no v2 release follows.
 
 ### Fixed
 - **`wait: true` fails the step on a status it does not know, instead of polling it.** The poll used to stop only on a terminal status, so any other value Core returned (a status added after this release, or a malformed response) was polled until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls. Now only `pending` and `running` keep the poll going; anything else writes the job summary and fails the step with a message naming the status. Both lists come from Core's contract fixture (`__tests__/fixtures/orchestration-terminal-statuses.json`, which now lists the non-terminal statuses too) and are tested against it.
