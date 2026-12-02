@@ -35,6 +35,19 @@ export async function run(): Promise<void> {
       throw new Error('"event-type" input is required when orchestrate is false and not in orchestration context');
     }
 
+    // A step-output report (no `event-type`) that asks for Shield encrypts with THIS repository's subscriber keys,
+    // because that is what POST /api/shield/keys answers for the repository the action runs in. The orchestration
+    // requester is not among them, so it receives an envelope it holds no key for. A warning rather than a refusal:
+    // the step output still reaches Zekt, and a provider may have subscribers of its own that do want it.
+    if (inputs.shield && !inputs.eventType) {
+      core.warning(
+        'shield: true with no event-type: this run reports orchestration step outputs, and Shield encrypts them ' +
+          "for this repository's own Shield subscribers, not for the repository that requested the step — which " +
+          'therefore receives an envelope it cannot decrypt. Report step outputs in plaintext by leaving shield ' +
+          'unset; Shield does not cover step outputs.'
+      );
+    }
+
     if (inputs.eventType) {
       core.info(`Event Type: ${inputs.eventType}`);
     }

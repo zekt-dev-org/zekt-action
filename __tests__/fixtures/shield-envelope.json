@@ -1,0 +1,23 @@
+{
+  "description": "The Shield wire contract between zekt-action and Core. zekt-action posts the envelope as the event payload; Core detects it by its type, forwards it unchanged as client_payload.zekt.payload, and never reads the other fields. Each recipient key is the Zekt customer id that POST /api/shield/keys returns as consumerId. The values are illustrative: the wrapped key was made for the public key below, whose private half is not kept. zekt-action keeps a byte-identical copy in __tests__/fixtures/. KP-SHIELD-02.",
+  "type": "zekt-shield-envelope",
+  "fields": ["type", "iv", "authTag", "ciphertext", "recipients"],
+  "recipientKeyPattern": "^cust-\\d{6,}$",
+  "envelope": {
+    "type": "zekt-shield-envelope",
+    "iv": "TlqTrC/Q5vi7j80b",
+    "authTag": "GLJ7XIWcAxIfduTBq7zudw==",
+    "ciphertext": "pbqdWg5XPp6SQVyM94h4W183Pai1yxaGaM00TmIb0hMtJMFToiwDUwtU71aI3Q==",
+    "recipients": {
+      "cust-000003": "iK0wEnk/nMsYYCVsoKKdG6WTfGa2CaY7LxwH5AZyizdtg5kZbHq6ClYG8ua0gbhEE4PzYE+ZektxtYk3Y3LXwNYRpLIpFX9a61yN+1lb5CqmS0BbUz/ZpEcrM4twNsPdyfRnkItwOiSfdwI8oeDIRAjAP6X5hwLHJ6TgRO9crZP0VitZeQ+AxUEGB4u6y8xC+yj5Wpi4HLb7Zbeqla83lw0Jb0Ab0Ynxez1gEshn6qT7yr4HxhDpQ67+1P2y7CdKG+SyaoL5I08Bmf/6bkr0uIxqeWodeRyLAxDWyBBoSqiYHRszfC/mx1/+cepzqfi+Agy92PTSj+ojppg7+z6Emw=="
+    }
+  },
+  "subscriberKeys": {
+    "keys": [
+      {
+        "consumerId": "cust-000003",
+        "publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmIQnmyrNQOpIhCnlpTGN\n80cyzWAGqnUyJipnL+LaFJLmGTYCXTGbAVgWsD3I2kwrGmDPjDfEQXLbp8gFSUzt\nHwb8T/oZbfbMGE2XgVJquKD/PDBqENrvTWxY1Fbqyfd4ah7dEU0Ac7Hgl1Czqg15\navbE382/9HuBhWK4yOlZmFHA4oEfYtRTZxLhZLAL+cpJWpWOt7Tz+R5iOU7BJY6y\niBcV96cdsea4CBCZEO9jTxFB7SsdcdKao5v9i3cpzETla+WnBRqsd8+QXnONcAzR\nz65k3g2njfdilh+nKHhtmm53KA2Q2QQ3cpfCG/XSXXgBuNorBSaXzra5efph83d8\njQIDAQAB\n-----END PUBLIC KEY-----\n"
+      }
+    ]
+  }
+}

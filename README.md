@@ -52,31 +52,27 @@ jobs:
 |-------|----------|---------|-------------|
 | `event-type` | When `orchestrate: false` | — | The event type to send (e.g. `deployment`, `release`) |
 | `payload` | No | `{}` | JSON event payload **or** orchestration plan (see [Orchestration](#orchestration)) |
-| `shield` | No | `false` | Enable end-to-end payload encryption |
+| `shield` | No | `false` | Enable end-to-end payload encryption. Not for orchestration step outputs: see [Provider Workflow: Reporting Outputs Back to Zekt](#provider-workflow-reporting-outputs-back-to-zekt) |
 | `orchestrate` | No | `false` | When `true`, treat `payload` as a multi-step orchestration plan |
 | `execution_mode` | No | `sequential` | Execution strategy; only evaluated when `orchestrate: true` |
-| `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`) |
+| `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.2 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
+| `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.2+) |
 | `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL (for testing/staging) |
 
 ## Outputs
 
 | Output | Set when | Description |
 |--------|----------|-------------|
-| `event-id` | `orchestrate: false` | Unique ID of the sent event |
+| `event-id` | `orchestrate: false` | The correlation id of the sent event — the value consumers receive as `zekt.correlationId` |
 | `status` | `orchestrate: false` | `success` or `failed` |
-| `consumers-notified` | `orchestrate: false` | Number of consumers that will receive the event |
+| `consumers-notified` | `orchestrate: false` | **Deprecated — removed in the next major version.** Zekt no longer answers a consumer count, so this is `0`. |
 | `execution_id` | `orchestrate: true` | Orchestration execution ID (e.g. `exec-{uuid}`) |
-| `execution_status` | `orchestrate: true` + `wait: true` | Terminal status: `completed` \| `failed` \| `timed_out` \| `cancelled` |
+| `execution_status` | `orchestrate: true` + `wait: true` | Terminal status: `completed` \| `failed` \| `timed_out` \| `cancelled`. Not set when the wait stopped on an unknown status or on `wait-timeout-minutes` |
 | `step_{step_id}_outputs_{field}` | `orchestrate: true` + `wait: true` | Individual step output values |
 | `step_{step_id}_status` | `orchestrate: true` + `wait: true` | Terminal status of that step: `completed` \| `excluded` \| `failed` \| `skipped` \| `timed_out` |
 | `excluded_steps` | `orchestrate: true` + `wait: true` | Number of steps excluded by their conditions. Always written — `0` when none were |
 
-> **Step ids with a dash need bracket access.** A `step_id` may contain `-`, which a dotted expression cannot
-> address: write `${{ steps.zekt.outputs['step_my-step_status'] }}`, not
-> `${{ steps.zekt.outputs.step_my-step_status }}`. The same applies to
-> `step_{step_id}_outputs_{field}`.
->
-> A `step_id` may also contain `_`, which means two different steps can in principle produce the same
+> **A `step_id` may contain `_`**, which means two different steps can in principle produce the same
 > `step_{step_id}_outputs_{field}` name (step `a_outputs_b` with no outputs, and step `a` with a field `b`). That
 > ambiguity predates these outputs and `step_{step_id}_status` does not widen it; avoid `_outputs_` inside a step id.
 
@@ -127,6 +123,7 @@ jobs:
   run: |
     echo "Event ID: ${{ steps.zekt.outputs.event-id }}"
     echo "Status: ${{ steps.zekt.outputs.status }}"
+    # consumers-notified is deprecated and removed in the next major version: it is always 0.
     echo "Consumers: ${{ steps.zekt.outputs.consumers-notified }}"
 ```
 
@@ -347,7 +344,46 @@ jobs:
           echo "Resource group:  ${{ steps.orch.outputs.step_create-rg_outputs_resource_group_name }}"
 ```
 
-> ⏳ **Timeout:** When `wait: true`, the action polls every 30 seconds with no internal timeout cap. Set `timeout-minutes` on your job or step if you need a hard limit.
+#### How long `wait: true` waits
+
+With `wait: true` the action polls every 30 seconds and stops at the first of:
+
+- **A terminal status** — `completed` ends the step successfully; `failed`, `timed_out` and `cancelled` write the job
+  summary and fail the step with `Orchestration ended with status: <status>`.
+- **A status this version does not know** — anything other than `pending`, `running` or the four terminal statuses.
+  The step fails at once with a message naming the status, instead of polling a status that may never change.
+  Updating to the latest v3 release is the fix.
+- **`wait-timeout-minutes`** (default `300`) — the step fails with a message naming the last status.
+
+In the last two cases the job summary is still written, `execution_status` is not set, and the orchestration itself
+is **not cancelled**: it carries on in Zekt; only the wait ends.
+
+The default of 300 minutes stays below the 360-minute job limit of GitHub-hosted runners, so the step fails with a
+message and a summary rather than the runner killing the job, and leaves an hour for the job's other steps. A plan
+that needs longer raises `wait-timeout-minutes`; past 360 that only helps on a self-hosted runner whose job
+`timeout-minutes` is raised too.
+
+```yaml
+      - uses: zekt-dev-org/zekt-action@v3
+        with:
+          orchestrate: true
+          wait: true
+          wait-timeout-minutes: 90   # whole minutes, 1 or more
+          payload: ...
+```
+
+#### Minimum version for `wait: true`
+
+**Orchestration with `wait: true` needs v3.3.2 or later.** `@v3` resolves to the latest v3 release. Older pins have
+no bound on the wait of their own:
+
+| Pin | What `wait: true` can do |
+|-----|--------------------------|
+| `@v3.0.0` – `@v3.3.0` | Poll a **cancelled** orchestration, or a status it does not know, every 30 seconds until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls |
+| `@v3.3.1` | Stops on `cancelled`, but still polls a status it does not know until the 6-hour limit; no `wait-timeout-minutes` |
+| `@v2`, any `v2.x` | Nothing: v2 has no `orchestrate` or `wait` inputs, so it never submits an orchestration (GitHub only warns about the unexpected inputs). No v2 release will add orchestration or this fix |
+
+Move such pins to `@v3`, or to `@v3.3.2` or later if you pin exact versions.
 
 #### Per-Step Owner Override
 
@@ -565,6 +601,12 @@ jobs:
 
 The fields you put in `payload` become the step's outputs in the orchestration — available as `$zekt{{ steps.create-sub.outputs.subscription_id }}` in any downstream step's `input` on the consumer side. (The `${{ steps.work.outputs.… }}` above is a plain GitHub reference to this workflow's own step, which is correct here — see [Cross-Step Output References](#cross-step-output-references).)
 
+> **Report step outputs in plaintext — Shield does not cover them.** Leave `shield` unset here. A report has no
+> `event-type`, and Shield encrypts the payload with the keys `POST /api/shield/keys` answers for the repository the
+> action runs in — this provider's own Shield subscribers. The repository that requested the step is not among them,
+> so it receives an envelope it holds no key for and the step's outputs are unusable downstream. **v3.3.3 and later
+> warn** when a run does this; `v3.3.2` and older encrypt silently.
+
 #### Supporting both orchestrated and direct dispatches
 
 If the provider workflow also needs to handle a direct (non-orchestrated) `repository_dispatch` where input arrives at the root of `client_payload` rather than under `.input`:
@@ -634,6 +676,9 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 ### From v2.x to v3.0.0
 
 ✅ **100% backward compatible** — no changes required for existing workflows.
+
+Orchestration with `wait: true` needs **v3.3.2 or later** (see
+[Minimum version for `wait: true`](#minimum-version-for-wait-true)); v2 has no orchestration at all.
 
 v3.0.0 adds orchestration as an **opt-in** capability. Existing `event-type` + `payload` workflows continue to work without modification.
 

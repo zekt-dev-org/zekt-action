@@ -10,11 +10,35 @@ import {
   OrchestrationStepStatus,
 } from './types';
 import { submitOrchestration, getOrchestrationStatus } from './api-client';
-import { TERMINAL_STATUSES } from './terminal-statuses';
+import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses';
 
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
 const POLL_INTERVAL_MS = 30_000;
+
+/**
+ * How long `wait: true` polls when `wait-timeout-minutes` is not set. It must stay below the 360-minute job limit of
+ * GitHub-hosted runners: past it the runner kills the job, so the step never fails with a message and no job summary
+ * is written. The 60 minutes left over are for the job's other steps (checkout, build, the steps that use the
+ * outputs). A plan that needs longer raises the input, and on a self-hosted runner the job's `timeout-minutes` too.
+ */
+export const DEFAULT_WAIT_TIMEOUT_MINUTES = 300;
+
+const WAIT_TIMEOUT_RE = /^[1-9][0-9]*$/;
+
+/**
+ * Reads `wait-timeout-minutes`: empty means the default, anything else must be a whole number of minutes, 1 or
+ * more. Any other value refuses the run by name: reading "30m" or "1.5" as something would set a bound the caller
+ * never chose.
+ */
+export function parseWaitTimeoutMinutes(raw: string | undefined): number {
+  const value = (raw ?? '').trim();
+  if (value === '') return DEFAULT_WAIT_TIMEOUT_MINUTES;
+  if (!WAIT_TIMEOUT_RE.test(value)) {
+    throw new Error(`"wait-timeout-minutes" must be a whole number of minutes, 1 or more (got "${raw}")`);
+  }
+  return Number(value);
+}
 
 // Pattern to detect GitHub Actions step references that get evaluated on the runner
 // before zekt-action ever sees them — these should use $zekt{{ steps.… }} instead.
@@ -309,6 +333,10 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
   // 2a. Warn on ${{ steps.… }} patterns — GitHub Actions eats these before we see them
   warnOnBadTemplatePatterns(orchestrationPayload);
 
+  // 2b. Read the wait bound before submitting: a refused input must not leave an orchestration running that this
+  //     run then does not wait for.
+  const waitTimeoutMinutes = inputs.wait ? parseWaitTimeoutMinutes(inputs.waitTimeoutMinutes) : 0;
+
   // 3. Build request — payload.execution_mode wins over the action input
   const effectiveMode = orchestrationPayload.execution_mode ?? inputs.executionMode;
 
@@ -364,23 +392,32 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
   }
 
   // 5. Optionally wait for completion
-  let finalStatus: OrchestrationStatusResponse | undefined;
+  let poll: PollResult | undefined;
   if (inputs.wait) {
-    finalStatus = await pollUntilTerminal(
+    poll = await pollUntilTerminal(
       inputs.orchestrationApiUrl,
       oidcToken,
       repository,
       executionId,
-      request
+      request,
+      waitTimeoutMinutes
     );
   }
+  const finalStatus = poll?.response;
 
-  // 6. Write job summary — before the throw below (F2), so a failed or timed-out
-  //    orchestration has a summary too. It is the surface a human reads to see
-  //    which step ended how, which is exactly the failing case.
-  await writeOrchestrationSummary(executionId, request, inputs.wait, finalStatus);
+  // 6. Write job summary — before the throws below (F2), so a failed or timed-out
+  //    orchestration, or a wait that stopped short, has a summary too. It is the
+  //    surface a human reads to see which step ended how, which is exactly the
+  //    failing case.
+  await writeOrchestrationSummary(executionId, request, inputs.wait, finalStatus, poll?.stopped);
 
-  // 7. A non-completed terminal status fails the run, now that the summary exists.
+  // 7. A wait that stopped before a terminal status fails the run.
+  if (poll?.stopped) {
+    core.error(poll.stopped);
+    throw new Error(poll.stopped);
+  }
+
+  // 8. A non-completed terminal status fails the run, now that the summary exists.
   if (finalStatus && finalStatus.status !== 'completed') {
     core.error(`Orchestration ${executionId} ended with status: ${finalStatus.status}`);
     throw new Error(`Orchestration ended with status: ${finalStatus.status}`);
@@ -392,63 +429,101 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
 // ============================================================================
 
 /**
+ * The last status response, and, when the poll stopped before a terminal
+ * status, the message the run fails with.
+ */
+interface PollResult {
+  response: OrchestrationStatusResponse;
+  stopped?: string;
+}
+
+/**
  * Polls until the execution reaches a terminal status and returns that status
  * response. Deliberately does not throw on a failed execution: the caller writes
  * the job summary from this response first, then fails the run (F2).
+ *
+ * The poll has two bounds besides the terminal set, because the set alone is a
+ * promise about every status Core will ever write: a status in neither the
+ * terminal nor the non-terminal set stops it at once, and so does the deadline.
+ * Either way the orchestration itself is left running in Zekt; only the wait ends.
  */
 async function pollUntilTerminal(
   apiUrl: string,
   oidcToken: string,
   repository: string,
   executionId: string,
-  request: SubmitOrchestrationRequest
-): Promise<OrchestrationStatusResponse> {
-  core.info(`Polling orchestration status for ${executionId} (every 30s) ...`);
+  request: SubmitOrchestrationRequest,
+  timeoutMinutes: number
+): Promise<PollResult> {
+  core.info(
+    `Polling orchestration status for ${executionId} (every 30s, for up to ${minutes(timeoutMinutes)}) ...`
+  );
+  const deadline = Date.now() + timeoutMinutes * 60_000;
+  const poll = () => getOrchestrationStatus(apiUrl, oidcToken, repository, executionId);
 
-  while (true) {
-    const statusResponse = await getOrchestrationStatus(
-      apiUrl,
-      oidcToken,
-      repository,
-      executionId
-    );
-
+  let statusResponse = await poll();
+  while (!TERMINAL_STATUSES.has(statusResponse.status)) {
     const status = statusResponse.status;
+    if (!NON_TERMINAL_STATUSES.has(status)) {
+      return {
+        response: statusResponse,
+        stopped:
+          `Orchestration ${executionId} reported status '${status}', which this version of zekt-action does not ` +
+          'know, so it stopped waiting instead of polling a status that may never change. The orchestration was ' +
+          'not cancelled. Update zekt-action to the latest v3 release.',
+      };
+    }
 
-    if (TERMINAL_STATUSES.has(status)) {
-      core.setOutput('execution_status', status);
-
-      const steps = statusResponse.steps ?? [];
-
-      // Write each step's outputs as step_{step_id}_outputs_{field}=value
-      for (const step of steps) {
-        for (const [field, value] of Object.entries(step.outputs ?? {})) {
-          core.setOutput(`step_${step.step_id}_outputs_${field}`, String(value));
-        }
-      }
-
-      // spec 162 (ZA5): a step's status, so a workflow can tell an excluded step
-      // from one that ran and reported nothing — both write no outputs.
-      for (const step of steps) {
-        core.setOutput(`step_${step.step_id}_status`, step.status);
-      }
-
-      // Always present under wait: an unset output and an empty one are the same
-      // thing in a workflow expression, so "0" is the only usable contract.
-      core.setOutput('excluded_steps', String(statusResponse.excluded_steps ?? 0));
-
-      logExclusions(steps);
-      warnIfConditionsIgnored(request, steps);
-
-      if (status === 'completed') {
-        core.info(`✅ Orchestration completed — execution_id: ${executionId}`);
-      }
-      return statusResponse;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      return {
+        response: statusResponse,
+        stopped:
+          `Stopped waiting for orchestration ${executionId} after ${minutes(timeoutMinutes)} ` +
+          `(wait-timeout-minutes); its last status was '${status}'. The orchestration was not cancelled and ` +
+          'continues in Zekt.',
+      };
     }
 
     core.info(`Status: ${status} — waiting 30s ...`);
-    await new Promise<void>((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    // The last sleep is cut to the deadline, so a slow status call cannot push the final poll a whole interval late.
+    await new Promise<void>((resolve) => setTimeout(resolve, Math.min(POLL_INTERVAL_MS, remaining)));
+    statusResponse = await poll();
   }
+
+  const status = statusResponse.status;
+  core.setOutput('execution_status', status);
+
+  const steps = statusResponse.steps ?? [];
+
+  // Write each step's outputs as step_{step_id}_outputs_{field}=value
+  for (const step of steps) {
+    for (const [field, value] of Object.entries(step.outputs ?? {})) {
+      core.setOutput(`step_${step.step_id}_outputs_${field}`, String(value));
+    }
+  }
+
+  // spec 162 (ZA5): a step's status, so a workflow can tell an excluded step
+  // from one that ran and reported nothing — both write no outputs.
+  for (const step of steps) {
+    core.setOutput(`step_${step.step_id}_status`, step.status);
+  }
+
+  // Always present under wait: an unset output and an empty one are the same
+  // thing in a workflow expression, so "0" is the only usable contract.
+  core.setOutput('excluded_steps', String(statusResponse.excluded_steps ?? 0));
+
+  logExclusions(steps);
+  warnIfConditionsIgnored(request, steps);
+
+  if (status === 'completed') {
+    core.info(`✅ Orchestration completed — execution_id: ${executionId}`);
+  }
+  return { response: statusResponse };
+}
+
+function minutes(n: number): string {
+  return n === 1 ? '1 minute' : `${n} minutes`;
 }
 
 // ============================================================================
@@ -459,7 +534,8 @@ async function writeOrchestrationSummary(
   executionId: string,
   request: SubmitOrchestrationRequest,
   waited: boolean,
-  finalStatus?: OrchestrationStatusResponse
+  finalStatus?: OrchestrationStatusResponse,
+  stopped?: string
 ): Promise<void> {
   const byId = new Map((finalStatus?.steps ?? []).map((s) => [s.step_id, s]));
 
@@ -496,7 +572,9 @@ async function writeOrchestrationSummary(
     ['Waited for Completion', waited ? 'Yes' : 'No (fire-and-forget)'],
   ];
   if (finalStatus) {
-    overview.push(['Execution Status', finalStatus.status]);
+    // String(): a wait stopped on a missing status still gets its summary.
+    overview.push(['Execution Status', String(finalStatus.status)]);
+    if (stopped) overview.push(['Stopped Waiting', stopped]);
     // Only when something was actually excluded: an unconditioned plan's
     // overview is the one it had before this release.
     if ((finalStatus.excluded_steps ?? 0) > 0) {

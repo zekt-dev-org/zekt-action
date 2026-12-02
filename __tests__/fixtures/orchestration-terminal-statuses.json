@@ -1,4 +1,5 @@
 {
-  "description": "The orchestration execution statuses Core treats as terminal (OrchestrationService.IsExecutionTerminal). zekt-action keeps a byte-identical copy in __tests__/fixtures/ and stops polling on each. docs/decisions/orchestration.md, KP-ACTION-10.",
-  "terminal": ["cancelled", "completed", "failed", "timed_out"]
+  "description": "Every orchestration execution status Core writes, split by OrchestrationService.IsExecutionTerminal. zekt-action keeps a byte-identical copy in __tests__/fixtures/: it stops polling on a terminal status, keeps polling on a non-terminal one, and fails the step on a status in neither list. docs/decisions/orchestration.md, KP-ACTION-10.",
+  "terminal": ["cancelled", "completed", "failed", "timed_out"],
+  "non_terminal": ["pending", "running"]
 }

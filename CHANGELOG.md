@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.3] - 2026-12-02
+
+**3.3.3 adds one warning and changes nothing else about what the action sends.** It warns when a run would Shield-encrypt orchestration step outputs, deprecates the `consumers-notified` output in the documentation, corrects the user agent the Shield key request sends, and pins two more of Core's contract fixtures. `@v3` gets this release on its next run.
+
+### Fixed
+- **The README no longer claims that a `step_id` containing `-` needs bracket access.** It told readers to write `${{ steps.zekt.outputs['step_my-step_status'] }}` because `${{ steps.zekt.outputs.step_my-step_status }}` would not work. Both work: a GitHub expression may dereference a property with a dot when the name starts with a letter or `_` and contains only alphanumerics, `-` or `_`, which is why GitHub's own `strategy.job-index` reads that way. The advice was wrong, not merely redundant, and has been in the README since 3.3.0. The genuine caveat about `_` in a step id is unchanged.
+
+### Deprecated
+- **`consumers-notified`** — removed in the next major version. Zekt no longer answers a consumer count, so the output reads `0`. The id to use is `event-id`, which carries the event's correlation id — the value consumers receive as `zekt.correlationId`. The output and its job summary row still exist, so nothing pinned to `@v3` breaks.
+
+### Added
+- **A warning when `shield: true` would encrypt orchestration step outputs.** A run that reports a step's outputs has no `event-type`, and Shield encrypts the payload with the keys `POST /api/shield/keys` answers for the repository the action runs in — that provider's own Shield subscribers. The repository that requested the step is not among them, so it receives an envelope it holds no key for, and the step's outputs are unusable downstream. The run still reports the output and still succeeds; the warning names the cause and says to report step outputs in plaintext. `v3.3.2` and older encrypt silently. The `shield` input and the provider-workflow section of the README say the same.
+- Two more of Core's contract fixtures are copied into `__tests__/fixtures/` and tested against. `events-receive-response.json` pins the field names of the `POST /api/events/receive` 200 body, so a rename on either side cannot quietly empty the `event-id` output. `shield-envelope.json` pins the Shield envelope's wire shape, its 12-byte IV and 16-byte auth tag, the `consumerId` recipient keys, and that a consumer public key must be SPKI and not PKCS#1.
+
+## [3.3.2] - 2026-12-02
+
+**v3.3.2 is the minimum version for orchestration with `wait: true`.** Workflows pinned to `@v3.3.0` and older can poll a cancelled orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit; `@v3.3.1` still polls a status it does not know. `@v3` gets this release on its next run. v2 has no orchestration (`orchestrate` and `wait` are not v2 inputs), so no v2 release follows.
+
+### Fixed
+- **`wait: true` fails the step on a status it does not know, instead of polling it.** The poll used to stop only on a terminal status, so any other value Core returned (a status added after this release, or a malformed response) was polled until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls. Now only `pending` and `running` keep the poll going; anything else writes the job summary and fails the step with a message naming the status. Both lists come from Core's contract fixture (`__tests__/fixtures/orchestration-terminal-statuses.json`, which now lists the non-terminal statuses too) and are tested against it.
+
+### Added
+- **`wait-timeout-minutes`** (default `300`): with `wait: true`, stop waiting after this many whole minutes and fail the step, naming the last status. The default stays below the 360-minute job limit of GitHub-hosted runners, so the step fails with a message and a job summary rather than the runner killing the job, and leaves an hour for the job's other steps. A value that is not a whole number of minutes, 1 or more, fails the run before anything is submitted. The orchestration is not cancelled when the wait ends: it carries on in Zekt.
+
+### Changed
+- `execution_status` is not set when the wait stopped on an unknown status or on `wait-timeout-minutes`; the job summary's overview gains a `Stopped Waiting` row in those cases.
+
 ## [3.3.1] - 2026-11-26
 
 ### Fixed
