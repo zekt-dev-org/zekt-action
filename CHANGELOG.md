@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.3] - 2026-12-02
+
+**3.3.3 changes no behaviour of the action itself.** It deprecates the `consumers-notified` output in the documentation, corrects the user agent the Shield key request sends, and pins two more of Core's contract fixtures. `@v3` gets this release on its next run; there is no reason to move a pin for it.
+
 ### Deprecated
 - **`consumers-notified`** — removed in the next major version. Zekt no longer answers a consumer count, so the output reads `0`. The id to use is `event-id`, which carries the event's correlation id — the value consumers receive as `zekt.correlationId`. The output and its job summary row still exist, so nothing pinned to `@v3` breaks.
 

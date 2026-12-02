@@ -29933,7 +29933,7 @@ exports.submitOrchestration = submitOrchestration;
 exports.getOrchestrationStatus = getOrchestrationStatus;
 const http_client_1 = __nccwpck_require__(4844);
 function makeClient() {
-    return new http_client_1.HttpClient('zekt-action/3.3.2');
+    return new http_client_1.HttpClient('zekt-action/3.3.3');
 }
 function authHeaders(oidcToken, repository) {
     return {
@@ -30776,7 +30776,7 @@ const http_client_1 = __nccwpck_require__(4844);
  * Get consumer public keys from Zekt backend
  */
 async function getConsumerKeys(apiUrl, oidcToken, repository) {
-    const client = new http_client_1.HttpClient('zekt-action/2.0.2');
+    const client = new http_client_1.HttpClient('zekt-action/3.3.3');
     const endpoint = `${apiUrl}/api/shield/keys`;
     const requestBody = {
         repository,
