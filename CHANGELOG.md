@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.5] - 2026-12-03
+
+**Fixes a production failure: `wait: true` failed any orchestration that ran for more than about five minutes.** Anyone using `wait: true` should take this release; `@v3` gets it on the next run, and exact pins should move to `@v3.3.5`.
+
+### Fixed
+- **The status poll mints a fresh OIDC token instead of holding the one from before the submit.** A GitHub OIDC token lives about five minutes. The poll held the single token `main.ts` minted before submitting and sent it on every status call, while `wait-timeout-minutes` defaults to 300 — the action advertised five-hour waits on a five-minute credential. Once the token expired, Core answered `401 OIDC token validation failed: Token expired`, the step failed, and the orchestration was left running in Zekt with no job summary and no `execution_status`, because the throw came before the summary is written. Present since orchestration shipped in 3.0.0, and it stayed hidden only because executions finished quickly: the run that exposed it spent two minutes waiting for a repository another orchestration had taken four seconds earlier, and every other execution in the preceding 30 days had finished polling within 4.6 minutes.
+
+  The poll now mints a fresh token once the current one is more than four minutes old, and retries a call refused with `HTTP 401` once with a new token, so a shorter lifetime than assumed or clock skew between the runner and Zekt cannot strand a run either. The audience is unchanged (`api://zekt`, now a shared constant so a re-minted token asks for the same one), and so is the `X-GitHub-Repository` header. A token that cannot be minted at all fails the step with a message saying so and that the orchestration was not cancelled.
+- The minimum version for `wait: true` reads **v3.3.5** in the README's input table, its "Minimum version for `wait: true`" section and compatibility note, and `action.yml`'s `wait` description, with a row in the pin table for the 401. The user agent is `zekt-action/3.3.5` on both calls.
+
 ## [3.3.4] - 2026-12-02
 
 **Documentation only: every version number the action quotes is now one that exists.** 3.3.2 was built and its CHANGELOG section dated, but it was never tagged and never released; its changes reached users in 3.3.3. The README and `action.yml` went out in 3.3.3 still naming v3.3.2 as the minimum for `wait: true` and telling anyone who pins exact versions to move to `@v3.3.2`, which does not resolve. Nothing in the action's behaviour changes.

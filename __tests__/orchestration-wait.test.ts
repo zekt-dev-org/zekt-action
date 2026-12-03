@@ -8,12 +8,14 @@ jest.mock('@actions/core', () => {
   const outputs: Record<string, string> = {};
   const tables: unknown[][] = [];
   const inputValues: Record<string, string> = {};
+  const tokenRequests: string[] = [];
   return {
     __infos: infos,
     __errors: errors,
     __outputs: outputs,
     __tables: tables,
     __inputValues: inputValues,
+    __tokenRequests: tokenRequests,
     info: (msg: string) => infos.push(msg),
     warning: () => undefined,
     error: (msg: string) => errors.push(msg),
@@ -21,6 +23,10 @@ jest.mock('@actions/core', () => {
       outputs[name] = String(value);
     },
     setSecret: () => undefined,
+    getIDToken: async (audience: string) => {
+      tokenRequests.push(audience);
+      return `fresh-token-${tokenRequests.length}`;
+    },
     getInput: (name: string) => inputValues[name] ?? '',
     summary: {
       addHeading: function () {
@@ -57,6 +63,8 @@ const core = require('@actions/core') as {
   __outputs: Record<string, string>;
   __tables: unknown[][];
   __inputValues: Record<string, string>;
+  __tokenRequests: string[];
+  getIDToken: (audience: string) => Promise<string>;
 };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const apiClient = require('../src/api-client') as {
@@ -115,6 +123,7 @@ beforeEach(() => {
   core.__infos.length = 0;
   core.__errors.length = 0;
   core.__tables.length = 0;
+  core.__tokenRequests.length = 0;
   for (const k of Object.keys(core.__outputs)) delete core.__outputs[k];
   for (const k of Object.keys(core.__inputValues)) delete core.__inputValues[k];
   apiClient.submitOrchestration.mockReset();
@@ -124,6 +133,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 describe('an unknown status', () => {
@@ -240,5 +250,85 @@ describe('wait-timeout-minutes', () => {
     await runOrchestration(inputs('soon', false), 'token');
     expect(apiClient.submitOrchestration).toHaveBeenCalledTimes(1);
     expect(apiClient.getOrchestrationStatus).not.toHaveBeenCalled();
+  });
+});
+
+// A GitHub OIDC token lives about five minutes. Before 3.3.5 the poll held the single token minted before the submit,
+// so any execution that took longer failed with Core's 401 "Token expired", leaving the orchestration running in Zekt
+// — a production incident on exec-753bb9e1, which spent two minutes waiting for a contended repository.
+describe('the OIDC token during a long wait', () => {
+  const refused = (): Error =>
+    new Error('Failed to get orchestration status (HTTP 401): OIDC token validation failed: Token expired');
+
+  /** The token each status call was given, in order. */
+  const tokensUsed = (): string[] =>
+    apiClient.getOrchestrationStatus.mock.calls.map((call: unknown[]) => call[1] as string);
+
+  it('keeps the pre-submit token while it is young', async () => {
+    apiClient.getOrchestrationStatus.mockResolvedValue(status('completed'));
+
+    await runOrchestration(inputs(), 'token');
+
+    expect(core.__tokenRequests).toHaveLength(0);
+    expect(tokensUsed()).toEqual(['token']);
+  });
+
+  it('mints a fresh token once the wait outlives it, and polls on without interruption', async () => {
+    jest.useFakeTimers();
+    // Terminal on the 10th poll, which falls at t=270s — past the 4-minute bound, so the 9th poll re-mints.
+    apiClient.getOrchestrationStatus.mockImplementation(async () =>
+      apiClient.getOrchestrationStatus.mock.calls.length >= 10 ? status('completed') : status('running')
+    );
+
+    const err = await runFor(300_000, inputs('10'));
+
+    expect(err).toBeUndefined();
+    expect(core.__tokenRequests).toEqual(['api://zekt']);
+    expect(tokensUsed()[0]).toBe('token');
+    expect(tokensUsed()[7]).toBe('token');
+    expect(tokensUsed()[8]).toBe('fresh-token-1');
+    expect(tokensUsed()[9]).toBe('fresh-token-1');
+    expect(core.__outputs.execution_status).toBe('completed');
+  });
+
+  it('retries a refused call once with a fresh token, rather than failing the run', async () => {
+    apiClient.getOrchestrationStatus.mockRejectedValueOnce(refused()).mockResolvedValue(status('completed'));
+
+    await runOrchestration(inputs(), 'token');
+
+    expect(core.__tokenRequests).toEqual(['api://zekt']);
+    expect(tokensUsed()).toEqual(['token', 'fresh-token-1']);
+    expect(core.__outputs.execution_status).toBe('completed');
+  });
+
+  it('fails the step when the fresh token is refused too, without retrying for ever', async () => {
+    apiClient.getOrchestrationStatus.mockRejectedValue(refused());
+
+    await expect(runOrchestration(inputs(), 'token')).rejects.toThrow(/HTTP 401/);
+
+    expect(apiClient.getOrchestrationStatus).toHaveBeenCalledTimes(2);
+    expect(core.__tokenRequests).toHaveLength(1);
+  });
+
+  it('does not mint a token for a failure that is not an authorization one', async () => {
+    apiClient.getOrchestrationStatus.mockRejectedValue(
+      new Error('Failed to get orchestration status (HTTP 503): upstream unavailable')
+    );
+
+    await expect(runOrchestration(inputs(), 'token')).rejects.toThrow(/HTTP 503/);
+
+    expect(apiClient.getOrchestrationStatus).toHaveBeenCalledTimes(1);
+    expect(core.__tokenRequests).toHaveLength(0);
+  });
+
+  it('says why the run failed when no token can be minted at all', async () => {
+    jest.useFakeTimers();
+    apiClient.getOrchestrationStatus.mockResolvedValue(status('running'));
+    jest.spyOn(core, 'getIDToken').mockRejectedValue(new Error('ACTIONS_ID_TOKEN_REQUEST_URL is not set'));
+
+    const err = await runFor(300_000, inputs('10'));
+
+    expect(String(err)).toMatch(/Could not mint a fresh OIDC token/);
+    expect(String(err)).toMatch(/not cancelled/);
   });
 });

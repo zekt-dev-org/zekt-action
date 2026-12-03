@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
-import { getActionInputs, readOrchestrationStepRef } from './utils';
+import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE } from './utils';
 import { getConsumerKeys, encryptPayload } from './shield';
 import { sendEvent } from './api-client';
 import { runOrchestration } from './orchestrate';
@@ -13,7 +13,7 @@ export async function run(): Promise<void> {
     core.info(`Orchestrate: ${inputs.orchestrate}`);
 
     // 2. Get OIDC token (used by both paths)
-    const oidcToken = await core.getIDToken('api://zekt');
+    const oidcToken = await core.getIDToken(OIDC_AUDIENCE);
     core.setSecret(oidcToken);
     core.info('✅ OIDC token obtained');
 

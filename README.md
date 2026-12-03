@@ -55,7 +55,7 @@ jobs:
 | `shield` | No | `false` | Enable end-to-end payload encryption. Not for orchestration step outputs: see [Provider Workflow: Reporting Outputs Back to Zekt](#provider-workflow-reporting-outputs-back-to-zekt) |
 | `orchestrate` | No | `false` | When `true`, treat `payload` as a multi-step orchestration plan |
 | `execution_mode` | No | `sequential` | Execution strategy; only evaluated when `orchestrate: true` |
-| `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.3 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
+| `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.5 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
 | `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.3+) |
 | `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL (for testing/staging) |
 
@@ -374,16 +374,17 @@ that needs longer raises `wait-timeout-minutes`; past 360 that only helps on a s
 
 #### Minimum version for `wait: true`
 
-**Orchestration with `wait: true` needs v3.3.3 or later.** `@v3` resolves to the latest v3 release. Older pins have
-no bound on the wait of their own:
+**Orchestration with `wait: true` needs v3.3.5 or later.** `@v3` resolves to the latest v3 release. Every earlier
+release holds one OIDC token for the whole wait, and the oldest have no bound on the wait of their own:
 
 | Pin | What `wait: true` can do |
 |-----|--------------------------|
-| `@v3.0.0` – `@v3.3.0` | Poll a **cancelled** orchestration, or a status it does not know, every 30 seconds until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls |
-| `@v3.3.1` | Stops on `cancelled`, but still polls a status it does not know until the 6-hour limit; no `wait-timeout-minutes` |
+| `@v3.0.0` – `@v3.3.4` | Fail the wait with `HTTP 401 … Token expired` as soon as the run outlives the single OIDC token minted before the submit — about five minutes. The orchestration carries on in Zekt, but the step fails with no job summary and no `execution_status` |
+| `@v3.0.0` – `@v3.3.0` | Also poll a **cancelled** orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls |
+| `@v3.3.1` | Also polls a status it does not know until the 6-hour limit; no `wait-timeout-minutes` |
 | `@v2`, any `v2.x` | Nothing: v2 has no `orchestrate` or `wait` inputs, so it never submits an orchestration (GitHub only warns about the unexpected inputs). No v2 release will add orchestration or this fix |
 
-Move such pins to `@v3`, or to `@v3.3.3` or later if you pin exact versions. There is no `@v3.3.2`: that version
+Move such pins to `@v3`, or to `@v3.3.5` or later if you pin exact versions. There is no `@v3.3.2`: that version
 was never released, and its fix first shipped in v3.3.3.
 
 #### Per-Step Owner Override
@@ -678,7 +679,7 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 
 ✅ **100% backward compatible** — no changes required for existing workflows.
 
-Orchestration with `wait: true` needs **v3.3.3 or later** (see
+Orchestration with `wait: true` needs **v3.3.5 or later** (see
 [Minimum version for `wait: true`](#minimum-version-for-wait-true)); v2 has no orchestration at all.
 
 v3.0.0 adds orchestration as an **opt-in** capability. Existing `event-type` + `payload` workflows continue to work without modification.

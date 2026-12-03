@@ -1,5 +1,7 @@
 import { Context } from '@actions/github/lib/context';
 import { ActionInputs, OrchestrationStepRef } from './types';
+/** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
+export declare const OIDC_AUDIENCE = "api://zekt";
 /**
  * Get and validate action inputs
  */

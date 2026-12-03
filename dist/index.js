@@ -29933,7 +29933,7 @@ exports.submitOrchestration = submitOrchestration;
 exports.getOrchestrationStatus = getOrchestrationStatus;
 const http_client_1 = __nccwpck_require__(4844);
 function makeClient() {
-    return new http_client_1.HttpClient('zekt-action/3.3.4');
+    return new http_client_1.HttpClient('zekt-action/3.3.5');
 }
 function authHeaders(oidcToken, repository) {
     return {
@@ -30115,7 +30115,7 @@ async function run() {
         const inputs = (0, utils_1.getActionInputs)();
         core.info(`Orchestrate: ${inputs.orchestrate}`);
         // 2. Get OIDC token (used by both paths)
-        const oidcToken = await core.getIDToken('api://zekt');
+        const oidcToken = await core.getIDToken(utils_1.OIDC_AUDIENCE);
         core.setSecret(oidcToken);
         core.info('✅ OIDC token obtained');
         // ── Orchestration path ──────────────────────────────────────────────────
@@ -30274,6 +30274,7 @@ const core = __importStar(__nccwpck_require__(7484));
 const github = __importStar(__nccwpck_require__(3228));
 const api_client_1 = __nccwpck_require__(7475);
 const terminal_statuses_1 = __nccwpck_require__(8846);
+const utils_1 = __nccwpck_require__(1798);
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
 const POLL_INTERVAL_MS = 30_000;
@@ -30605,6 +30606,44 @@ async function runOrchestration(inputs, oidcToken) {
     }
 }
 /**
+ * A GitHub OIDC token lives about five minutes, and `wait: true` polls for as long as `wait-timeout-minutes`
+ * allows — 300 minutes by default. The single token minted before the submit therefore cannot authenticate the whole
+ * wait: Core answers 401 "OIDC token validation failed: Token expired", the step fails, and the orchestration is left
+ * running in Zekt with no job summary and no `execution_status`. Every execution that outlived its token failed that
+ * way; it went unnoticed only because executions used to finish inside five minutes.
+ *
+ * So the poll mints a fresh token before the current one gets old, and retries a refused call once with a new one, so
+ * a shorter lifetime than assumed, or clock skew between the runner and Core, cannot strand a run either.
+ */
+const TOKEN_MAX_AGE_MS = 4 * 60_000;
+/** The message api-client throws for a refused status call: `Failed to get orchestration status (HTTP 401): …`. */
+const UNAUTHORIZED_RE = /\(HTTP 401\)/;
+function tokenSource(initial) {
+    let token = initial;
+    // The submit runs seconds after main.ts minted this one, so its age starts here.
+    let mintedAt = Date.now();
+    const renew = async () => {
+        let fresh;
+        try {
+            fresh = await core.getIDToken(utils_1.OIDC_AUDIENCE);
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            throw new Error(`Could not mint a fresh OIDC token for the orchestration poll: ${msg}. The orchestration was not cancelled ` +
+                'and continues in Zekt.');
+        }
+        core.setSecret(fresh);
+        token = fresh;
+        mintedAt = Date.now();
+        core.info('Minted a fresh OIDC token for the orchestration poll');
+        return fresh;
+    };
+    return {
+        get: async () => (Date.now() - mintedAt >= TOKEN_MAX_AGE_MS ? renew() : token),
+        renew,
+    };
+}
+/**
  * Polls until the execution reaches a terminal status and returns that status
  * response. Deliberately does not throw on a failed execution: the caller writes
  * the job summary from this response first, then fails the run (F2).
@@ -30617,7 +30656,20 @@ async function runOrchestration(inputs, oidcToken) {
 async function pollUntilTerminal(apiUrl, oidcToken, repository, executionId, request, timeoutMinutes) {
     core.info(`Polling orchestration status for ${executionId} (every 30s, for up to ${minutes(timeoutMinutes)}) ...`);
     const deadline = Date.now() + timeoutMinutes * 60_000;
-    const poll = () => (0, api_client_1.getOrchestrationStatus)(apiUrl, oidcToken, repository, executionId);
+    const tokens = tokenSource(oidcToken);
+    const poll = async () => {
+        const token = await tokens.get();
+        try {
+            return await (0, api_client_1.getOrchestrationStatus)(apiUrl, token, repository, executionId);
+        }
+        catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            if (!UNAUTHORIZED_RE.test(message))
+                throw err;
+            core.info('Status call was refused as unauthorized — retrying once with a fresh OIDC token ...');
+            return (0, api_client_1.getOrchestrationStatus)(apiUrl, await tokens.renew(), repository, executionId);
+        }
+    };
     let statusResponse = await poll();
     while (!terminal_statuses_1.TERMINAL_STATUSES.has(statusResponse.status)) {
         const status = statusResponse.status;
@@ -30786,7 +30838,7 @@ const http_client_1 = __nccwpck_require__(4844);
  * Get consumer public keys from Zekt backend
  */
 async function getConsumerKeys(apiUrl, oidcToken, repository) {
-    const client = new http_client_1.HttpClient('zekt-action/3.3.4');
+    const client = new http_client_1.HttpClient('zekt-action/3.3.5');
     const endpoint = `${apiUrl}/api/shield/keys`;
     const requestBody = {
         repository,
@@ -30949,11 +31001,14 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.OIDC_AUDIENCE = void 0;
 exports.getActionInputs = getActionInputs;
 exports.readOrchestrationStepRef = readOrchestrationStepRef;
 exports.extractWorkflowPath = extractWorkflowPath;
 const core = __importStar(__nccwpck_require__(7484));
 const fs = __importStar(__nccwpck_require__(9896));
+/** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
+exports.OIDC_AUDIENCE = 'api://zekt';
 /**
  * Get and validate action inputs
  */

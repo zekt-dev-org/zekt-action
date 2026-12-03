@@ -8,7 +8,7 @@ import {
 } from './types';
 
 function makeClient(): HttpClient {
-  return new HttpClient('zekt-action/3.3.4');
+  return new HttpClient('zekt-action/3.3.5');
 }
 
 function authHeaders(oidcToken: string, repository: string): Record<string, string> {
