@@ -16,7 +16,7 @@ export async function getConsumerKeys(
   oidcToken: string,
   repository: string
 ): Promise<ConsumerKey[]> {
-  const client = new HttpClient('zekt-action/3.3.5');
+  const client = new HttpClient('zekt-action/3.3.6');
   const endpoint = `${apiUrl}/api/shield/keys`;
 
   const requestBody: ShieldKeysRequest = {

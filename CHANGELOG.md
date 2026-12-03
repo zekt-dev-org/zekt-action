@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.6] - 2026-12-03
+
+**Documentation only: the pin table no longer promises a 6-hour poll that cannot happen.** Nothing in the action's behaviour changes, and the minimum version for `wait: true` is still v3.3.5.
+
+### Fixed
+- **"Minimum version for `wait: true`" said that `@v3.0.0`–`@v3.3.0` and `@v3.3.1` can keep polling until GitHub's 6-hour job limit. No release can reach it.** Every release before 3.3.5 holds the one OIDC token minted before the submit, `getOrchestrationStatus` throws on any non-2xx, and the poll has no `catch` around that call in any v3 tag up to v3.3.4 — so the step fails after about five minutes, long before an unbounded poll could run on. Those releases genuinely do lack the bounds (`cancelled` became terminal in 3.3.1, an unrecognised status stopped being polled in 3.3.2, and `wait-timeout-minutes` arrived in 3.3.3), and the table now gives that as the reason they *would* poll without limit rather than as an outcome a run can observe. The 3.3.1, 3.3.2 and 3.3.3 entries below are left as they were written; this entry is the correction. Caught by the zekt-docs session, which noticed that the table's own two claims could not both be true.
+- The table now also distinguishes what the log says: `@v3.0.3` and later append Zekt's response text, so the failure reads `… (HTTP 401): OIDC token validation failed: Token expired`, while `@v3.0.0`–`@v3.0.2` report the status code alone.
+- `action.yml`'s `wait` description drops the 6-hour clause. The user agent is `zekt-action/3.3.6` on both calls.
+
 ## [3.3.5] - 2026-12-03
 
 **Fixes a production failure: `wait: true` failed any orchestration that ran for more than about five minutes.** Anyone using `wait: true` should take this release; `@v3` gets it on the next run, and exact pins should move to `@v3.3.5`.

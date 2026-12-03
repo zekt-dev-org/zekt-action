@@ -375,14 +375,19 @@ that needs longer raises `wait-timeout-minutes`; past 360 that only helps on a s
 #### Minimum version for `wait: true`
 
 **Orchestration with `wait: true` needs v3.3.5 or later.** `@v3` resolves to the latest v3 release. Every earlier
-release holds one OIDC token for the whole wait, and the oldest have no bound on the wait of their own:
+release holds one OIDC token for the whole wait, so the wait ends after about five minutes whatever else that
+release does:
 
-| Pin | What `wait: true` can do |
-|-----|--------------------------|
-| `@v3.0.0` – `@v3.3.4` | Fail the wait with `HTTP 401 … Token expired` as soon as the run outlives the single OIDC token minted before the submit — about five minutes. The orchestration carries on in Zekt, but the step fails with no job summary and no `execution_status` |
-| `@v3.0.0` – `@v3.3.0` | Also poll a **cancelled** orchestration, or a status they do not know, every 30 seconds until GitHub's 6-hour job limit, on the workflow's Actions minutes and on metered status calls |
-| `@v3.3.1` | Also polls a status it does not know until the 6-hour limit; no `wait-timeout-minutes` |
+| Pin | What `wait: true` does |
+|-----|------------------------|
+| `@v3.0.0` – `@v3.3.4` | Fails the step with `HTTP 401` as soon as the run outlives the single OIDC token minted before the submit — about five minutes. `@v3.0.3` and later name the cause (`… (HTTP 401): OIDC token validation failed: Token expired`); `@v3.0.0` – `@v3.0.2` report the status code alone. The orchestration carries on in Zekt, but the step fails with no job summary and no `execution_status` |
 | `@v2`, any `v2.x` | Nothing: v2 has no `orchestrate` or `wait` inputs, so it never submits an orchestration (GitHub only warns about the unexpected inputs). No v2 release will add orchestration or this fix |
+
+Those releases also have no bound on the wait of their own: `@v3.0.0` – `@v3.3.0` do not stop on a **cancelled**
+orchestration, `@v3.0.0` – `@v3.3.1` keep polling a status they do not know, and `wait-timeout-minutes` arrived in
+v3.3.3. That is why they would poll every 30 seconds without limit — but they never get the chance, because Zekt
+refuses the expired token first and the step fails there. Releases of this action before v3.3.6 described that
+unbounded poll as running to GitHub's 6-hour job limit, which no run can actually reach.
 
 Move such pins to `@v3`, or to `@v3.3.5` or later if you pin exact versions. There is no `@v3.3.2`: that version
 was never released, and its fix first shipped in v3.3.3.
