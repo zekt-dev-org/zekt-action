@@ -1223,11 +1223,31 @@ This section is zekt-action's; § 14 is Core's.
 | 2 | `sec/187-p2` | [#5](https://github.com/zekt-dev-org/zekt-action/pull/5) | `de22d5e` |
 | 5 | `sec/187-p5` | [#6](https://github.com/zekt-dev-org/zekt-action/pull/6) | `729d64a` |
 
-- **`main` is at 3.4.0 (`729d64a`).** It reaches every caller that pins `@main` at once.
-- **Nothing is tagged.** 3.3.7, 3.3.8 and 3.4.0 are not released, and `v3` has not moved; cutting them is the owner's call.
-- **Still local:** `sec/187-p3`, `p4` and `p6`. They wait for Core's production deploy, and `main` must be merged into them before they're pushed.
-- **Open:** [#12](https://github.com/zekt-dev-org/zekt-action/pull/12), `sec/187-codeql-7`, which fixes CodeQL alerts 7 and 8 (below). It ships with 3.4.0. Auto-fix is off for it, because the permission check refused the switch.
-- **Next, on the owner's go-ahead (2026-12-04):** merge #12 once CodeQL is clean. Then tag `v3.3.7` (`233bb65`), `v3.3.8` (`de22d5e`) and `v3.4.0` (#12's merge commit) one at a time, each after the previous release run has finished, so `v3` ends on 3.4.0.
+- **[#12](https://github.com/zekt-dev-org/zekt-action/pull/12) is merged as `7f6550d`.** It fixes CodeQL alerts 7 and 8 (below). `main` is at 3.4.0, and Validate, CodeQL and Scorecard all pass on `7f6550d`.
+
+**Released on the owner's go-ahead (2026-12-04).** One tag at a time, each after the previous release run finished:
+
+| Tag | Commit | Release run | `v3` after the run |
+|---|---|---|---|
+| `v3.3.7` | `233bb65` | `47333114380`, success. This used Phase 0's `release.yml`: no attestation | `233bb65` |
+| `v3.3.8` | `de22d5e` | `47333191568`, success. **The first run of the hardened workflow**: every step passed, including on-`main`, version, lint/test/build, drift check and **attestation** | `de22d5e` |
+| `v3.4.0` | `7f6550d` | `47333452047`, success | **`7f6550d`** |
+
+- **"Release v3.4.0" is Latest.** `@v3` callers get 3.4.0 on their next run.
+- **Provenance is verified.** In a fresh clone of `v3.4.0`, `gh attestation verify` passes for `dist/index.js` (one attestation) and `action.yml` (two: its content is unchanged since 3.3.8). Both were signed by `release.yml@refs/tags/v3.4.0` from `7f6550d`.
+  - Note for the docs: in a non-interactive shell, a successful verification prints nothing; only exit code 0 says it passed.
+
+**The held branches are up to date with `main` and still local.** `main` (3.4.0 and #12) is merged into each of them, `dist/` rebuilt, and on `p6` 229 tests pass (83.7% branch coverage with the runner variables set) with no conflict markers.
+
+| Branch | Commit | Version |
+|---|---|---|
+| `sec/187-p3` | `cf10179` | 3.5.0 |
+| `sec/187-p4` | `c4397b5` | 3.6.0 |
+| `sec/187-p6` | `797641b` | 3.7.0 |
+
+The one real conflict was in `src/utils.ts`, on `p4`: Phase 4's `escapeHtml` and `main`'s `toPlainText` had both been appended to the end of the file. Both are kept.
+
+They wait for Core's production deploy.
 
 The branches stack: each contains the phases before it. They merge in release order, and a fix to a lower branch is merged forward into the ones above it, never rebased.
 
@@ -1299,7 +1319,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 **Not verified:**
 - **Not yet run on GitHub:**
   - CI for the local branches `p3`, `p4` and `p6`;
-  - the release workflow and its attestation, which runs on the first tag.
+  - the release workflow for Phases 3, 4 and 6. It has run for 3.3.8 and 3.4.0.
 - **No successful end-to-end call to Zekt.** The integration test needs an enabled repository to pass (see above).
 
 **Still owed by zekt-action, or by the owner:**
