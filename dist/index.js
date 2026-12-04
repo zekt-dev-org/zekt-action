@@ -28599,6 +28599,9 @@ module.exports = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("util");
 /******/ }
 /******/ 
 /************************************************************************/
+/******/ /* webpack/runtime/asset-relocator-loader */
+/******/ if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = decodeURIComponent(new URL('.', import.meta.url).pathname).slice(import.meta.url.match(/^file:\/\/\/\w:/) ? 1 : 0, -1) + "/";
+/******/ 
 /******/ /* webpack/runtime/create fake namespace object */
 /******/ (() => {
 /******/ 	var getProto = Object.getPrototypeOf ? (obj) => (Object.getPrototypeOf(obj)) : (obj) => (obj.__proto__);
@@ -28656,10 +28659,6 @@ module.exports = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("util");
 /******/ 		Object.defineProperty(exports, '__esModule', { value: true });
 /******/ 	};
 /******/ })();
-/******/ 
-/******/ /* webpack/runtime/compat */
-/******/ 
-/******/ if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = new URL('.', import.meta.url).pathname.slice(import.meta.url.match(/^file:\/\/\/\w:/) ? 1 : 0, -1) + "/";
 /******/ 
 /************************************************************************/
 var __webpack_exports__ = {};
@@ -31845,7 +31844,7 @@ async function getConsumerKeys(apiUrl, oidcToken, repository) {
         response = JSON.parse(responseBody);
     }
     catch (error) {
-        throw new Error(`Invalid JSON response from Shield API: ${error.message}`);
+        throw new Error(`Invalid JSON response from Shield API: ${error.message}`, { cause: error });
     }
     if (!response.keys) {
         throw new Error('Invalid response from Shield keys API: missing "keys" field');
@@ -31889,7 +31888,7 @@ async function encryptPayload(payload, consumerKeys) {
             info(`   ✅ Wrapped AES key for consumer: ${consumerId}`);
         }
         catch (error) {
-            throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`);
+            throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`, { cause: error });
         }
     }
     const envelope = {
@@ -32263,7 +32262,7 @@ async function runOrchestration(inputs, oidcToken) {
         const hint = CONDITION_EMPTY_RENDER_RE.test(inputs.payload)
             ? ` ${CONDITION_EMPTY_RENDER_HINT}`
             : '';
-        throw new Error(`Orchestration payload is not valid JSON: ${msg}${hint}`);
+        throw new Error(`Orchestration payload is not valid JSON: ${msg}${hint}`, { cause: err });
     }
     // 2. Validate orchestration payload structure
     const orchestrationPayload = validateOrchestrationPayload(rawPayload);
@@ -32362,7 +32361,7 @@ function tokenSource(initial) {
         catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             throw new Error(`Could not mint a fresh OIDC token for the orchestration poll: ${msg}. The orchestration was not cancelled ` +
-                'and continues in Zekt.');
+                'and continues in Zekt.', { cause: err });
         }
         setSecret(fresh);
         token = fresh;
@@ -32572,7 +32571,7 @@ async function run() {
         }
         catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            throw new Error(`Invalid JSON payload: ${errorMessage}`);
+            throw new Error(`Invalid JSON payload: ${errorMessage}`, { cause: error });
         }
         // 4. Shield encryption (if enabled)
         let finalPayload = payloadObject;
