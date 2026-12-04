@@ -1214,7 +1214,20 @@ This section is zekt-action's; § 14 is Core's.
 
 **Where the work is.** Built on 2026-12-04 in the worktree `C:\Develop\zekt-action-187`, cut from `origin/main` (`4125305`). It is one linear history on `sec/187-impl`, and each phase has a branch marking its last commit.
 
-**Nothing is pushed, merged or tagged yet;** each of those is the owner's call. The branches stack, so each one contains the phases before it and they merge in release order.
+**Pushed, with pull requests open, on the owner's go-ahead (2026-12-04):**
+
+| Phase | Branch | Pull request |
+|---|---|---|
+| 0 | `sec/187-p0` | [#3](https://github.com/zekt-dev-org/zekt-action/pull/3) |
+| 1 | `sec/187-p1` | [#4](https://github.com/zekt-dev-org/zekt-action/pull/4) |
+| 2 | `sec/187-p2` | [#5](https://github.com/zekt-dev-org/zekt-action/pull/5) |
+| 5 | `sec/187-p5` | [#6](https://github.com/zekt-dev-org/zekt-action/pull/6) |
+
+- **All four target `main` and have Auto-fix on.**
+- **Still local:** `sec/187-p3`, `p4` and `p6`. They wait for Core's production deploy.
+- **Nothing is merged or tagged.** Both are the owner's call.
+
+The branches stack: each contains the phases before it. They merge in release order, and a fix to a lower branch is merged forward into the ones above it, never rebased.
 
 **Release order changed.** Phase 5 does not depend on Core, but Phases 3 and 4 do. So Phase 5 moved ahead of them, and the release numbers moved with it:
 - Phase 5: 3.6.0 → **3.4.0**
@@ -1225,13 +1238,13 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 
 | Phase | Release | Branch (last commit) | What landed | Merge |
 |---|---|---|---|---|
-| 0 | — | `sec/187-p0` (`a00162e`) | Version pattern in tests, `release.yml` (trigger + first-step check) and `create-release.ps1` (refuses MINOR/PATCH > 99); `src/version.ts` as the single source of `USER_AGENT`; test that CHANGELOG's first heading equals `package.json` | now |
-| 1 | 3.3.7 | `sec/187-p1` (`b571ee6`) | SECURITY.md rewritten from the code with the A1.1 wording and the owner's contact (Q7), guarded by `__tests__/security-md.test.ts`. **Also review finding L8**, moved here from 7a so SECURITY.md's logging section is true when it ships: no token length or prefix in the log, and an error body capped at 200 characters | now |
-| 2 | 3.3.8 | `sec/187-p2` (`d0a77fc`) | `permissions: {}` everywhere; every action pinned to a full SHA; Dependabot; CI runs lint, test, build, the drift check and a non-blocking audit; `release.yml` refuses a tag that is off `main` or differs from `package.json`, rebuilds, checks `dist/` and attests provenance; CodeQL, Scorecard, CODEOWNERS, `.gitattributes`; `delete-workflow-entries.ps1` retired (Q9). **Also 8.2 a**, docs only, so it ships now: the README examples pass values through `env:`, guarded by `__tests__/no-expression-in-run.test.ts` | now |
-| 5 | **3.4.0** | `sec/187-p5` (`b9c43bb`) | `@actions/github` dropped for `src/context.ts` (A5.1, pinned by `__tests__/context.test.ts`); ESM on `@actions/core` 3.0.1 and `@actions/http-client` 4.0.1; Jest → Vitest 5 (same tests and thresholds); ESLint 9; `npm audit` 0 for production and dev; the CI audit is required | now |
-| 3 | **3.5.0** | `sec/187-p3` (`e0fc727`) | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | after Core is on production |
-| 4 | **3.6.0** | `sec/187-p4` (`e302d84`) | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | after Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04) |
-| 6 | 3.7.0 | `sec/187-p6` (`51d4ad7`) | `zekt-api-url` defaults to `https://api.zekt.dev` | after Core is on production with Stage 4e green on both hosts |
+| 0 | — | `sec/187-p0` (`a00162e`), #3 | Version pattern in tests, `release.yml` (trigger + first-step check) and `create-release.ps1` (refuses MINOR/PATCH > 99); `src/version.ts` as the single source of `USER_AGENT`; test that CHANGELOG's first heading equals `package.json` | now |
+| 1 | 3.3.7 | `sec/187-p1` (`b571ee6`), #4 | SECURITY.md rewritten from the code with the A1.1 wording and the owner's contact (Q7), guarded by `__tests__/security-md.test.ts`. **Also review finding L8**, moved here from 7a so SECURITY.md's logging section is true when it ships: no token length or prefix in the log, and an error body capped at 200 characters | now |
+| 2 | 3.3.8 | `sec/187-p2` (`793f7b2`), #5 | `permissions: {}` everywhere; every action pinned to a full SHA; Dependabot; CI runs lint, test, build, the drift check and a non-blocking audit; `release.yml` refuses a tag that is off `main` or differs from `package.json`, rebuilds, checks `dist/` and attests provenance; CodeQL, Scorecard, CODEOWNERS, `.gitattributes` (LF for every file, see below); `delete-workflow-entries.ps1` retired (Q9). **Also 8.2 a**, docs only, so it ships now: the README examples pass values through `env:`, guarded by `__tests__/no-expression-in-run.test.ts` | now |
+| 5 | **3.4.0** | `sec/187-p5` (`2a97296`), #6 | `@actions/github` dropped for `src/context.ts` (A5.1, pinned by `__tests__/context.test.ts`, including its fallbacks for unset variables); ESM on `@actions/core` 3.0.1 and `@actions/http-client` 4.0.1; Jest → Vitest 5 (same tests and thresholds); ESLint 9; `npm audit` 0 for production and dev; the CI audit is required | now |
+| 3 | **3.5.0** | `sec/187-p3` (`4d19cf8`), local | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | after Core is on production |
+| 4 | **3.6.0** | `sec/187-p4` (`4da78c4`), local | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | after Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04) |
+| 6 | 3.7.0 | `sec/187-p6` (`a3f0bac`), local | `zekt-api-url` defaults to `https://api.zekt.dev` | after Core is on production with Stage 4e green on both hosts |
 | 7 | — | — | Not started: Core's Shield side comes first | — |
 
 **Where the build differs from the plan text above:**
@@ -1241,14 +1254,32 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   - 1.09 MB on undici 6, which is larger than undici 5.
 - **Declaration files.** `dist/*.d.ts` and `dist/*.d.ts.map` are no longer emitted. Their maps held the absolute local path of the machine that built them, so CI's drift check could never pass. The action never loads them.
 - **Test runner.** Vitest 5, not Vitest 3, so dev dependencies audit clean too. One mock needed a constructible function.
+- **Line endings.** `.gitattributes` forces LF for every file (`* text=auto eol=lf`), not only for `dist/` as § 6.2 d planned. See the first CI fix below.
 
-**Verified locally on the final commit:**
-- 222 tests pass (coverage 87% lines), lint has 0 errors, `npm audit` reports 0 vulnerabilities.
+**CI fixes after the first runs on GitHub (2026-12-04):**
+1. **Drift check failed on #5 (`validate`).** Only `dist/index.js.map` differed; `dist/index.js` matched.
+   - Cause: `ncc` embeds the source text in the map. The Windows checkout (`core.autocrlf`) gave `src/*.ts` CRLF line endings, so the committed map carried `
+` where the Linux build has `
+`.
+   - Fix: `.gitattributes` sets `* text=auto eol=lf`, and `dist/` was rebuilt from an LF checkout. Committed as `793f7b2` on `sec/187-p2`.
+   - Carried forward by merge: `1e45a1e` into `sec/187-p5`, then into `p3`, `p4` and `p6`, each rebuilt and checked for leftover carriage returns and conflict markers.
+2. **Branch coverage failed on #6 (`validate`): 79.49%, under the 80% threshold.**
+   - Cause: on a runner every `GITHUB_*` variable is set, so `getRunContext`'s `?? ''` fallbacks never ran there. Locally the variables are unset, which covered them and gave 81%.
+   - Fix: a test passes an environment holding only `GITHUB_REPOSITORY`. That gives 81.07% with or without the variables, reproduced locally with them set. Committed as `2a97296` on `sec/187-p5`.
+   - Merged forward into `p3`, `p4` and `p6`.
+
+**Verified on GitHub:** `validate` and CodeQL `analyze` pass on #3, #4, #5 and #6. That confirms the drift check: a Linux build of `dist/` equals the committed Windows build.
+
+**Verified locally on `sec/187-p6`:**
+- 223 tests pass, with 83.7% branch coverage when the runner variables are set; lint has 0 errors; `npm audit` reports 0 vulnerabilities.
 - `dist/` was rebuilt at every phase.
 - A smoke run of `dist/index.js` on Node 24 refuses `http://evil.example` by name, and otherwise fails only for lack of an OIDC environment.
 
 **Not verified:**
-- **Nothing has run on GitHub's runners yet:** CI, the release workflow, CodeQL, Scorecard, attestations. That includes whether a Linux build of `dist/index.js.map` matches the Windows build byte for byte; the first CI run decides it.
+- **Not yet run on GitHub:**
+  - CI for the local branches `p3`, `p4` and `p6`;
+  - the release workflow and its attestation, which runs on the first tag;
+  - Scorecard, which runs on a push to `main`.
 - **No end-to-end call to Zekt** has been made with the new bundle.
 
 **Still owed by zekt-action, or by the owner:**
@@ -1262,7 +1293,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 
 | # | Finding | Disposition |
 |---|---|---|
-| L8 | The token prefix and length are logged (`shield.ts:29-30`), and the full error body of the key endpoint is logged (`shield.ts:46`) | Folded into **Phase 7a** |
+| L8 | The token prefix and length are logged (`shield.ts:29-30`), and the full error body of the key endpoint is logged (`shield.ts:46`) | Folded into **Phase 7a**; built in **Phase 1** instead (§ 15) |
 | L9 | The standard-path job summary does not escape `event-type` or `eventId` (`main.ts:137,146`) | Folded into **Phase 4** (8.2 h) |
 | L10 | `x-github-repository` is a header the client sets | **Closed, no action.** Core checks it: `events/receive` and `shield/keys` ignore the header and require body `repository` to equal the token claim (`EventReceiverFunction.cs:203-209`, `GetSubscriberKeysFunction.cs:105-111`). Submit and status require the header to equal the claim, with 400 if missing and 401 if different (`SubmitOrchestrationFunction.cs:74-79,120-126`, `GetOrchestrationStatusFunction.cs:65-70,87-92`). Every path then binds the token's `repository_id` (`Helpers/RepositoryIdentityBinding.cs:40-71`). Spec 178 P7 promises no wire change for zekt-action. |
 | L11 | `release.yml` interpolates `${{ }}` into `run:` | Folded into **Phase 2** (6.2 e) |
