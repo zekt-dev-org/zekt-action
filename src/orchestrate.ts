@@ -311,7 +311,7 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
     const hint = CONDITION_EMPTY_RENDER_RE.test(inputs.payload)
       ? ` ${CONDITION_EMPTY_RENDER_HINT}`
       : '';
-    throw new Error(`Orchestration payload is not valid JSON: ${msg}${hint}`);
+    throw new Error(`Orchestration payload is not valid JSON: ${msg}${hint}`, { cause: err });
   }
 
   // 2. Validate orchestration payload structure
@@ -461,7 +461,8 @@ function tokenSource(initial: string): TokenSource {
       const msg = err instanceof Error ? err.message : String(err);
       throw new Error(
         `Could not mint a fresh OIDC token for the orchestration poll: ${msg}. The orchestration was not cancelled ` +
-          'and continues in Zekt.'
+          'and continues in Zekt.',
+        { cause: err }
       );
     }
     core.setSecret(fresh);
