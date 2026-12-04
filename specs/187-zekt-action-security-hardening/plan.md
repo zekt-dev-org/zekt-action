@@ -1311,10 +1311,24 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - **All steps passed:**
   - three `POST /api/events/receive` calls (`integration-test`, `minimal-test`, `complex-test`), each answered success. The first returned `event-id` `47355724859-default`;
   - an invalid-JSON payload refused locally by name.
-- **Open with Core:**
-  - Core reads production for that window to settle A5.1 on events/receive: a 200 from 3.4.0, with all body fields consistent with the token.
-  - Whether the three calls, which share the correlation id `47355724859-default`, each created an event or the later two were de-duplicated (first write wins).
+- **What Core read in production** (App Insights, read-only, 2026-12-04). Three `EventReceiver` requests, all 200, at 14:36:29.87Z, 14:36:32.08Z and 14:36:32.97Z. On each one:
+  - the OIDC signature and claims validated (`repository=zekt-dev-org/zekt-action`);
+  - the body repository passed the claim comparison;
+  - the run id was `47355724859`.
+
+  The first call also passed the repository-id binding.
+- **A5.1 on events/receive:** repository and run id are proven. `triggeredBy`, `commitSha`, `ref` and `workflow` are not in the traces. Checking them needs a read of the stored correlation document in production Cosmos, which is the owner's call (Core's permission check refused it).
+- **Only one event was created.** `integration-test` was stored (114-byte payload). `minimal-test` and `complex-test` were answered 200 with "Correlation already exists: 47355724859-default", and nothing was stored. This is Core's first-write-wins de-duplication, keyed on run id and step id (KP-CORR-01), and a duplicate answers 200 so that retries are safe. So steps 2 and 3 of the test prove only authentication.
 - **Still not exercised:** `shield/keys`. The test does not use Shield.
+
+**Open item, outside spec 187's phases: several sends in one run.**
+- The action has no `step-id` input on the standard path, so every event a run sends gets the step `default`.
+- In a customer workflow that calls zekt-action more than once in the same run, every send after the first is therefore answered 200 and dropped. Meanwhile the action outputs `status: success` and the first send's `event-id`.
+- Asked Core:
+  - where it takes the step id from for a non-orchestration event;
+  - whether an additive `step-id` input is right, defaulting to something unique per step such as `GITHUB_ACTION`. That default would change the de-duplication for existing callers, so it needs Core's and the owner's view;
+  - whether the response should mark a duplicate, for example `duplicate: true`.
+- The integration test should also change: give each send its own correlation, or assert that the de-duplication happens. No change is made until Core answers.
 
 **Integration test against Zekt, first run** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
 - The 3.4.0 bundle itself works: it got an OIDC token, sent the event and reported Zekt's answer.
