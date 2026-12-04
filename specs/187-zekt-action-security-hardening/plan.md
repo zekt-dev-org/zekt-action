@@ -1214,18 +1214,19 @@ This section is zekt-action's; § 14 is Core's.
 
 **Where the work is.** Built on 2026-12-04 in the worktree `C:\Develop\zekt-action-187`, cut from `origin/main` (`4125305`). It is one linear history on `sec/187-impl`, and each phase has a branch marking its last commit.
 
-**Pushed, with pull requests open, on the owner's go-ahead (2026-12-04):**
+**Merged into `main` on the owner's instruction (2026-12-04), in order, as merge commits:**
 
-| Phase | Branch | Pull request |
-|---|---|---|
-| 0 | `sec/187-p0` | [#3](https://github.com/zekt-dev-org/zekt-action/pull/3) |
-| 1 | `sec/187-p1` | [#4](https://github.com/zekt-dev-org/zekt-action/pull/4) |
-| 2 | `sec/187-p2` | [#5](https://github.com/zekt-dev-org/zekt-action/pull/5) |
-| 5 | `sec/187-p5` | [#6](https://github.com/zekt-dev-org/zekt-action/pull/6) |
+| Phase | Branch | Pull request | Merge commit |
+|---|---|---|---|
+| 0 | `sec/187-p0` | [#3](https://github.com/zekt-dev-org/zekt-action/pull/3) | `40e48bd` |
+| 1 | `sec/187-p1` | [#4](https://github.com/zekt-dev-org/zekt-action/pull/4) | `233bb65` |
+| 2 | `sec/187-p2` | [#5](https://github.com/zekt-dev-org/zekt-action/pull/5) | `de22d5e` |
+| 5 | `sec/187-p5` | [#6](https://github.com/zekt-dev-org/zekt-action/pull/6) | `729d64a` |
 
-- **All four target `main` and have Auto-fix on.**
-- **Still local:** `sec/187-p3`, `p4` and `p6`. They wait for Core's production deploy.
-- **Nothing is merged or tagged.** Both are the owner's call.
+- **`main` is at 3.4.0 (`729d64a`).** It reaches every caller that pins `@main` at once.
+- **Nothing is tagged.** 3.3.7, 3.3.8 and 3.4.0 are not released, and `v3` has not moved; cutting them is the owner's call.
+- **Still local:** `sec/187-p3`, `p4` and `p6`. They wait for Core's production deploy, and `main` must be merged into them before they're pushed.
+- **Open:** [#12](https://github.com/zekt-dev-org/zekt-action/pull/12), `sec/187-codeql-7`, which fixes CodeQL alert 7 (below). It ships with 3.4.0. Auto-fix is off for it, because the permission check refused the switch.
 
 The branches stack: each contains the phases before it. They merge in release order, and a fix to a lower branch is merged forward into the ones above it, never rebased.
 
@@ -1268,7 +1269,24 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
    - Fix: a test passes an environment holding only `GITHUB_REPOSITORY`. That gives 81.07% with or without the variables, reproduced locally with them set. Committed as `2a97296` on `sec/187-p5`.
    - Merged forward into `p3`, `p4` and `p6`.
 
-**Verified on GitHub:** `validate` and CodeQL `analyze` pass on #3, #4, #5 and #6. That confirms the drift check: a Linux build of `dist/` equals the committed Windows build.
+**Verified on GitHub:**
+- `validate` and CodeQL `analyze` pass on #3, #4, #5 and #6. That confirms the drift check: a Linux build of `dist/` equals the committed Windows build.
+- After the merges, `main` at `729d64a` passes Validate, CodeQL and OpenSSF Scorecard.
+
+**What the first scans of `main` found:**
+- **CodeQL alert 7, `js/incomplete-multi-character-sanitization`, warning,** in `src/api-client.ts`. The single-pass tag strip on a non-JSON error body left `<script>` behind from `<scr<script>ipt>`. The text only reached logs and error messages, never HTML. Fixed in #12: `toPlainText` also removes any leftover `<` or `>`.
+- **Scorecard, five checks failing:**
+  - `BranchProtection` and `CodeReview` clear with the § 6.2 h rulesets (owner);
+  - `SAST` improves as CodeQL runs on every commit;
+  - `CIIBestPractices` needs an OpenSSF badge application (owner);
+  - `Fuzzing` is not planned.
+
+**Integration test against Zekt** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
+- The 3.4.0 bundle itself works: it got an OIDC token, sent the event and reported Zekt's answer.
+- Zekt answered `404 Repository not enabled in Zekt` for `zekt-dev-org/zekt-action`. This repository is not an enabled Zekt repository, so the test cannot pass as written; it was never a regression check.
+- The daily schedule stopped in March 2026, when GitHub disables schedules after 60 days without activity.
+
+**Dependabot** opened #7–#11 on its first run: dev-dependency bumps, including majors (TypeScript 7, ESLint 10, `@types/node` 26). Not reviewed or merged.
 
 **Verified locally on `sec/187-p6`:**
 - 223 tests pass, with 83.7% branch coverage when the runner variables are set; lint has 0 errors; `npm audit` reports 0 vulnerabilities.
@@ -1278,9 +1296,8 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 **Not verified:**
 - **Not yet run on GitHub:**
   - CI for the local branches `p3`, `p4` and `p6`;
-  - the release workflow and its attestation, which runs on the first tag;
-  - Scorecard, which runs on a push to `main`.
-- **No end-to-end call to Zekt** has been made with the new bundle.
+  - the release workflow and its attestation, which runs on the first tag.
+- **No successful end-to-end call to Zekt.** The integration test needs an enabled repository to pass (see above).
 
 **Still owed by zekt-action, or by the owner:**
 - **Deleting the malformed tags** `v`, `v.0.1` (public, with releases) and `vv1.0.0` (local) (Q2). Waits for the owner's confirmation at the moment it runs.
