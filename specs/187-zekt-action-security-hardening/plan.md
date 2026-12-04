@@ -1226,7 +1226,8 @@ This section is zekt-action's; § 14 is Core's.
 - **`main` is at 3.4.0 (`729d64a`).** It reaches every caller that pins `@main` at once.
 - **Nothing is tagged.** 3.3.7, 3.3.8 and 3.4.0 are not released, and `v3` has not moved; cutting them is the owner's call.
 - **Still local:** `sec/187-p3`, `p4` and `p6`. They wait for Core's production deploy, and `main` must be merged into them before they're pushed.
-- **Open:** [#12](https://github.com/zekt-dev-org/zekt-action/pull/12), `sec/187-codeql-7`, which fixes CodeQL alert 7 (below). It ships with 3.4.0. Auto-fix is off for it, because the permission check refused the switch.
+- **Open:** [#12](https://github.com/zekt-dev-org/zekt-action/pull/12), `sec/187-codeql-7`, which fixes CodeQL alerts 7 and 8 (below). It ships with 3.4.0. Auto-fix is off for it, because the permission check refused the switch.
+- **Next, on the owner's go-ahead (2026-12-04):** merge #12 once CodeQL is clean. Then tag `v3.3.7` (`233bb65`), `v3.3.8` (`de22d5e`) and `v3.4.0` (#12's merge commit) one at a time, each after the previous release run has finished, so `v3` ends on 3.4.0.
 
 The branches stack: each contains the phases before it. They merge in release order, and a fix to a lower branch is merged forward into the ones above it, never rebased.
 
@@ -1274,7 +1275,9 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - After the merges, `main` at `729d64a` passes Validate, CodeQL and OpenSSF Scorecard.
 
 **What the first scans of `main` found:**
-- **CodeQL alert 7, `js/incomplete-multi-character-sanitization`, warning,** in `src/api-client.ts`. The single-pass tag strip on a non-JSON error body left `<script>` behind from `<scr<script>ipt>`. The text only reached logs and error messages, never HTML. Fixed in #12: `toPlainText` also removes any leftover `<` or `>`.
+- **CodeQL alert 7, `js/incomplete-multi-character-sanitization`, warning,** in `src/api-client.ts`. The single-pass tag strip on a non-JSON error body left `<script>` behind from `<scr<script>ipt>`. The text only reached logs and error messages, never HTML. Fixed in #12, in two steps:
+  1. `toPlainText` in `src/utils.ts` (`a2b220b`) stripped tags once, then removed any leftover `<` or `>`. CodeQL still raised **alert 8, high,** on the new tag strip, because it judges each `replace()` on its own and does not credit the second pass.
+  2. The tag strip now **repeats until the text stops changing** (`cd0d2d5`), the fixed-point form CodeQL recognises. The `[<>]` pass stays, for a broken tag. Every test input gives the same result as before: 169 tests pass.
 - **Scorecard, five checks failing:**
   - `BranchProtection` and `CodeReview` clear with the § 6.2 h rulesets (owner);
   - `SAST` improves as CodeQL runs on every commit;
