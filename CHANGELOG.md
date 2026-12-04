@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Build provenance.** Every release records a provenance attestation for `dist/index.js` and `action.yml`. Verify it with `gh attestation verify dist/index.js --repo zekt-dev-org/zekt-action`.
 - **CodeQL and OpenSSF Scorecard run on `main`,** and `.github/CODEOWNERS` requires the owner's review for `dist/`, `action.yml` and `.github/`.
 - The integration test passes the action's outputs to its scripts through `env:`.
+- **The README no longer teaches script injection.**
+  - Its examples put step outputs, and in the provider example `client_payload` fields, straight into `run:` scripts with `${{ }}`. A value from another repository could therefore run as shell in the caller's job.
+  - Every example now passes values through `env:`. The provider examples also refuse a value containing a newline before writing it to `GITHUB_OUTPUT`.
+  - `__tests__/no-expression-in-run.test.ts` keeps the README examples and this repository's workflows free of `${{ }}` inside `run:` (spec 187 SEC-2, item 8.2 a).
 
 ### Removed
 - `delete-workflow-entries.ps1`, which deleted every workflow run and artifact and with them the CI audit trail. Run history now follows GitHub's Actions retention settings.
