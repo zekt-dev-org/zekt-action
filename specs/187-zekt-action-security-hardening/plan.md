@@ -1241,9 +1241,11 @@ This section is zekt-action's; § 14 is Core's.
 
 | Branch | Commit | Version |
 |---|---|---|
-| `sec/187-p3` | `cf10179` | 3.5.0 |
-| `sec/187-p4` | `c4397b5` | 3.6.0 |
-| `sec/187-p6` | `797641b` | 3.7.0 |
+| `sec/187-p3` | `85c53f5` | 3.5.0 |
+| `sec/187-p4` | `2ac3bfa` | 3.6.0 |
+| `sec/187-p6` | `d115f2e` | 3.7.0 |
+
+These tips include `main` after the Dependabot merges below: `ncc` 0.45, ESLint 10, the error causes. 229 tests pass and lint shows 0 errors.
 
 The one real conflict was in `src/utils.ts`, on `p4`: Phase 4's `escapeHtml` and `main`'s `toPlainText` had both been appended to the end of the file. Both are kept.
 
@@ -1318,7 +1320,17 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - Zekt answered `404 Repository not enabled in Zekt` for `zekt-dev-org/zekt-action`. This repository is not an enabled Zekt repository, so the test cannot pass as written; it was never a regression check.
 - The daily schedule stopped in March 2026, when GitHub disables schedules after 60 days without activity.
 
-**Dependabot** opened #7–#11 on its first run: dev-dependency bumps, including majors (TypeScript 7, ESLint 10, `@types/node` 26). Not reviewed or merged.
+**Dependabot** opened #7–#11 on its first run: dev-dependency bumps, including majors. On the owner's instruction (2026-12-04) they were reviewed and merged one at a time, after CI passed on each:
+
+| PR | Bump | Outcome |
+|---|---|---|
+| #10 | `@types/node` 26 | Merged, `a4b755a` |
+| #8 | `eslint` 10 | Merged, `e797df9` |
+| #9 | `@eslint/js` 10 | Its new recommended rule `preserve-caught-error` flagged five rethrows that dropped the original error. Each now passes `{ cause }`, with unchanged messages (`main.ts`, `orchestrate.ts` ×2, `shield.ts` ×2). `main` merged in and the lockfile regenerated (`c952288`). Merged, `0b7bd45` |
+| #7 | `@vercel/ncc` 0.45, Prettier 3.10 | The drift check rightly failed: `ncc` 0.45 emits a different bundle. `dist/` rebuilt from an LF checkout; still ESM; smoke-run on Node 24 (`4307400`). Merged, `bf0219a` |
+| #11 | TypeScript 7 | **Not merged.** `npm ci` fails: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0` only. Left open and now conflicting. Needs a Dependabot ignore rule for TypeScript majors until `typescript-eslint` supports 7, or closing. |
+
+`main` at `bf0219a` passes Validate. These changes ship in the next release (3.5.0). They are developer tooling plus `cause` on rethrown errors; nothing a caller sees changes.
 
 **Verified locally on `sec/187-p6`:**
 - 223 tests pass, with 83.7% branch coverage when the runner variables are set; lint has 0 errors; `npm audit` reports 0 vulnerabilities.
