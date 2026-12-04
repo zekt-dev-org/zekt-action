@@ -2,9 +2,10 @@
 
 **Spec ID:** 187-zekt-action-security-hardening
 **Created:** 2026-12-04
-**Source of truth:** this file, in `zekt-dev-org/zekt-action`. Core links to it with a pointer README in
-`zektMainWeb/specs/187-zekt-action-security-hardening/`. This is the reverse of spec 162, whose source of truth lives
-in Core. Answers and changes are made here, in place.
+**Source of truth:** this file, in `zekt-dev-org/zekt-action`. Core links to it with the pointer README
+`zektMainWeb/specs/187-zekt-action-security-hardening/README.md` (Core commit `7a957516`, 2026-12-04, approved by the
+owner). This is the reverse of spec 162, whose source of truth lives in Core. Answers and changes are made here, in
+place, and the plan is never copied into Core.
 
 **Status:** 📝 **Draft for discussion.** Nothing is built and nothing is authorised.
 - § 2 sets the rules every phase follows.
@@ -27,9 +28,9 @@ read-only pass over zektMainWeb at `9e477516`.
 
 Core's "agree" is a technical position. For the owner-gated rows, it is not the owner's yes.
 
-**Spec number.** Spec numbers race (`zektMainWeb/docs/working-in-this-repo.md:86-87`: "The committed claim wins").
-On 2026-12-04 the highest number in Core was 186. If Core has claimed 187 by the time this lands, rename this folder
-to the next free number and update the pointer.
+**Spec number.** 187, claimed in Core by the pointer README's commit (`7a957516`). Under Core's rule
+(`zektMainWeb/docs/working-in-this-repo.md:86-87`, "The committed claim wins"), that commit is the claim. Q1 is
+closed.
 
 ---
 
@@ -1122,7 +1123,7 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 
 | # | Question | Needed before |
 |---|---|---|
-| Q1 | Spec number. **187 is free in Core** (checked 2026-12-04: `specs/` stops at 186, and `git log --all` shows no claim). Core is asking the owner whether to commit the pointer README `zektMainWeb/specs/187-zekt-action-security-hardening/README.md`. That commit is the claim. | merging this spec |
+| Q1 | ~~Spec number?~~ **Answered: 187.** The owner approved the pointer README, and Core committed it as `7a957516` (`zektMainWeb/specs/187-zekt-action-security-hardening/README.md`). | — |
 | Q2 | Delete the malformed public tag `vv1.0.0`? Deleting it breaks anyone pinned to it, however unlikely. | Phase 0 |
 | Q3 | ~~Keep two hosts, or plan A6.6 (one host)?~~ **Closed: two hosts** (A6.6, KP-AUTH-02). | — |
 | Q4 | Write object and array output values as JSON (proposed) instead of `String(value)`? | Phase 4 |
