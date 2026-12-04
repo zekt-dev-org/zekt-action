@@ -1333,7 +1333,11 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - **What zekt-action can do without Core:**
   - **Document the rule** in the README and SECURITY.md: one Zekt event per workflow run; the first send wins; later sends in the same run are acknowledged but not delivered.
   - **Fix the integration test**, so it no longer presents three de-duplicated sends as three successes. For example, assert that a second send in the same run returns the first send's `event-id`.
-  - Not started; waiting for the owner's go-ahead.
+  - **Done on the owner's go-ahead:** [#15](https://github.com/zekt-dev-org/zekt-action/pull/15), merged as `9e48518`.
+    - The README ("One event per workflow run", "How It Works"), SECURITY.md and the `event-id` output state the rule.
+    - `test-integration.yml` now checks that the first send's `event-id` is the run's correlation id, and that later sends return the same id.
+    - Verified before the merge by dispatching the new test on the PR branch (run `47357933854`). The first send returned `47357933854-default`; the second and third were acknowledged with that same id.
+    - It ships in the next release, under `[Unreleased]` in the CHANGELOG. The held branches merge it when they are updated for release.
 
 **Integration test against Zekt, first run** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
 - The 3.4.0 bundle itself works: it got an OIDC token, sent the event and reported Zekt's answer.
