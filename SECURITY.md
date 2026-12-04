@@ -1,94 +1,103 @@
 # Security Policy
 
-## GitHub Token Protection
+This file describes how `zekt-dev-org/zekt-action` handles credentials and data, and how to report a vulnerability.
+Every statement here is meant to be true of the code. `__tests__/security-md.test.ts` checks that each repository
+path it names exists.
 
-This repository implements multiple layers of security to prevent accidental token leaks to GitHub.
+## Supported versions
 
-### Pre-Commit Hook Protection
+| Version | Supported |
+|---|---|
+| Latest `v3` minor (`@v3` always resolves to it) | ✅ Security fixes |
+| Older `v3.x.y` | ❌ Upgrade to the latest `v3` |
+| `v1`, `v2` | ❌ Unsupported |
 
-A Husky pre-commit hook (`.husky/pre-commit`) automatically blocks commits containing potential GitHub token leaks.
+Version numbers are `MAJOR.MINOR.PATCH`, with MINOR and PATCH 0–99 and never zero-padded.
 
-**Protected patterns:**
-- GitHub token formats: `ghp_*`, `gho_*`, `ghs_*`, `ghu_*` (each with 36 alphanumeric characters)
-- Logging calls with token variables: `console.log()`, `core.info()`, `core.debug()`, `core.warning()`, `core.error()`
-- Direct logging of `GITHUB_TOKEN` or `github_token` variables
+## Reporting a vulnerability
 
-**Files checked:**
-- `src/` - Production TypeScript source code
-- `action.yml` - Action configuration
-- `package.json` - Dependencies and scripts
+Do **not** open a public issue. Use either:
 
-**Files excluded:**
-- `dist/` - Bundled webpack code (contains redaction utilities and test strings)
-- `tests/` - Test files (contains safe mock tokens like `ghp_test123`)
-- `node_modules/` - Third-party dependencies
+- **GitHub private vulnerability reporting** on this repository: *Security → Report a vulnerability*.
+- **Zekt's security contact:** `mailto:hello@zekt.dev`, as published in
+  [`https://www.zekt.dev/.well-known/security.txt`](https://www.zekt.dev/.well-known/security.txt).
 
-### Token Handling Best Practices
+No response times are promised yet.
 
-1. **Authorization Header Only**
-   - The GitHub token is passed only in the `Authorization: Bearer <token>` HTTP header
-   - Never included in request body, URL parameters, or logs
-   - Location: `src/api-client.ts`
+## Authentication
 
-2. **Error Message Redaction**
-   - All error messages are processed through `redactSensitiveInfo()` before logging
-   - Replaces actual token values with `[REDACTED]` placeholders
-   - Location: `src/utils.ts`
+- **There are no secrets to configure.** The action takes no token, key or password input.
+- **Each run gets its own OIDC token.** The action requests a GitHub OIDC token for the audience `api://zekt`
+  (`core.getIDToken` in `src/main.ts`). The workflow must grant `permissions: id-token: write`.
+- **The token is masked.** It is registered with `core.setSecret` as soon as it is issued, so GitHub masks it in logs.
+- **It goes only in the `Authorization` header.** The token is sent as `Authorization: Bearer <token>` to the two
+  configured API hosts, and never in a URL, a request body or a log line.
+- **Long waits use fresh tokens.** With `wait: true`, the action requests a fresh token once the current one is four
+  minutes old, and retries a refused status call once with a new one (`src/orchestrate.ts`).
+- **Zekt checks the token.** It verifies issuer, audience, signature and lifetime. It also binds the call to the
+  token's repository (by GitHub repository id) and to its run.
 
-3. **Environment Variables**
-   - Token is accessed via GitHub Actions `core.getInput('github_token')` only
-   - Never hardcoded or stored in configuration files
-   - Location: `src/run.ts`
+## What leaves the runner
 
-4. **No Mock Tokens in Source**
-   - Mock tokens (`ghp_test123`, etc.) appear only in test files
-   - Production code contains no test tokens or placeholder values
-   - All references to token patterns in source code are in regex patterns for detection/redaction
+| Call | Host input | Sent |
+|---|---|---|
+| `POST /api/events/receive` | `zekt-api-url` | repository, run id, actor, commit SHA, ref, workflow name, event type, a timestamp, the payload (or a Shield envelope), and the orchestration step reference when the run reports a step output |
+| `POST /api/shield/keys` (only with `shield: true`) | `zekt-api-url` | the repository name |
+| `POST /api/orchestration/submit` (only with `orchestrate: true`) | `orchestration-api-url` | the run id, execution mode and the orchestration plan |
+| `GET /api/orchestration/{id}/status` (only with `wait: true`) | `orchestration-api-url` | the execution id |
 
-### Git Security Verification
+Every call also carries the user agent `zekt-action/<version>` (`src/version.ts`). Every call except the Shield key
+request also carries the `X-GitHub-Repository` header. On the orchestration calls, Zekt requires it to equal the
+token's repository.
 
-```bash
-# Verify no actual tokens are committed (safe to run)
-git grep -i "ghp_[a-z0-9]\{36\}" -- ':!tests' ':!node_modules' ':!dist'
+## Shield (`shield: true`)
 
-# All matches should be regex patterns (detection) or redaction functions (utils.ts)
+**How the payload is encrypted** (`src/shield.ts`):
+- The payload is encrypted once with AES-256-GCM, using a random 256-bit key and a random 96-bit IV.
+- That key is wrapped separately for each subscribed consumer with RSA-OAEP-SHA256.
+- If wrapping fails for any one consumer, the run fails. Nothing is sent to only some consumers.
+
+**What Shield protects, and what it relies on.**
+- **The ciphertext is opaque to Zekt.** Zekt holds only consumers' public keys and never decrypts. Consumers decrypt
+  in their own workflows.
+- **The consumers' public keys are served by Zekt** (`POST /api/shield/keys`), so a provider relies on Zekt to serve
+  the right keys. A provider cannot yet pin a consumer's key; that is planned in spec 187 Phase 7b.
+- **Which keys Zekt accepts:** SPKI RSA public keys of at least 2048 bits. Private keys and other formats are refused
+  at upload.
+- **Which keys Zekt releases.** Only to the calling run's repository, bound by GitHub repository id, and to that run's
+  workflow (`workflow_ref`). Only for consumers whose subscription is active and whose scope names that repository and
+  either that workflow or no workflow.
+- **Who can change a key.** Today, any member of a consumer account can replace that account's key. Restricting this
+  to the account's owner and admin roles, and notifying members on every change, is decided and planned on Zekt's
+  side.
+- **Shield does not cover orchestration step outputs.**
+
+## Orchestration step outputs are untrusted input
+
+With `orchestrate: true` and `wait: true`, the action writes each step's outputs as step outputs, named
+`step_<step_id>_outputs_<field>`.
+
+**Where the values come from.** The service's repository reports them. That is usually another account, and possibly
+any workflow in that repository. Zekt stores them as reported.
+
+**How to use them safely.** Never put such a value straight into a `run:` script with `${{ … }}`. Pass it through
+`env:` instead:
+
+```yaml
+- env:
+    SUB_ID: ${{ steps.orch.outputs.step_create-sub_outputs_subscription_id }}
+  run: echo "Subscription ID: $SUB_ID"
 ```
 
-### Testing Token Redaction
+See GitHub's guidance on
+[script injection](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#understanding-the-risk-of-script-injections).
 
-Token redaction is covered by comprehensive tests in `tests/utils.test.ts`:
+## Job summaries
 
-- ✅ `redactSensitiveInfo()` redacts `ghp_*` tokens
-- ✅ `redactSensitiveInfo()` redacts `gho_*` tokens
-- ✅ `redactSensitiveInfo()` redacts `ghs_*` tokens
-- ✅ `redactSensitiveInfo()` redacts `ghu_*` tokens
-- ✅ `redactSensitiveInfo()` redacts Bearer tokens in Authorization headers
-- ✅ Token strings are removed from error messages before logging
+Values supplied by the caller or returned by Zekt are HTML-escaped before they are written to the orchestration job
+summary (`src/orchestrate.ts`).
 
-Run tests with: `npm test`
+## Logging
 
-### Deployment Considerations
-
-1. **Never commit `.env` files** - Already configured in `.gitignore`
-2. **Use GitHub Secrets** - Store `GITHUB_TOKEN` as a repository secret
-3. **Verify logs in Actions** - Check that token values don't appear in GitHub Actions logs
-4. **Review PRs carefully** - Use pre-commit hook message as guide for manual review
-
-### Release Process
-
-1. All commits must pass pre-commit security checks
-2. Use semantic versioning: `git tag vX.Y.Z`
-3. Push tags to GitHub: `git push --tags`
-4. GitHub Actions workflows handle building and publishing
-
-### Questions or Security Issues?
-
-If you discover a potential security issue:
-1. Do NOT create a public GitHub issue
-2. Follow GitHub's responsible disclosure policy
-3. Use GitHub's security advisory system to report privately
-
----
-
-**Last Updated:** 2024
-**Zekt Action Version:** 1.0.0
+- **The OIDC token is never logged** and is masked if it appears in a log.
+- **Errors carry at most a short extract of the server's response body.**

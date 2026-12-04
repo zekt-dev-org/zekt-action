@@ -27,8 +27,6 @@ export async function getConsumerKeys(
   core.info(`🔍 Shield Keys Request:`);
   core.info(`  Endpoint: ${endpoint}`);
   core.info(`  Repository: ${repository}`);
-  core.info(`  Token length: ${oidcToken.length} chars`);
-  core.info(`  Token prefix: ${oidcToken.substring(0, 20)}...`);
   core.debug(`Request body: ${JSON.stringify(requestBody)}`);
 
   // Use post() instead of postJson() to get raw response
@@ -44,7 +42,8 @@ export async function getConsumerKeys(
   core.debug(`Response body: ${responseBody.substring(0, 500)}`);
 
   if (statusCode < 200 || statusCode >= 300) {
-    core.error(`Error Response Body: ${responseBody}`);
+    // At most 200 characters of the body: enough to diagnose, never a whole page (spec 187, review finding L8).
+    core.error(`Error response (first 200 characters): ${responseBody.trim().substring(0, 200)}`);
     
     if (statusCode === 401 || statusCode === 403) {
       throw new Error(
