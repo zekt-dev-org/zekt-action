@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Vulnerable dependencies gone from the bundle.** `undici 5.29.0` and `@fastify/busboy` are no longer bundled: GHSA-x8mw-p69m-v3mx and GHSA-gxm5-99cw-xjw9, two high and two moderate advisories in production dependencies. The action did not reach the vulnerable multipart parsing, but every scanner flagged it.
   - `npm audit` now reports nothing, for production or development dependencies.
   - CI's production audit is now a required check.
+- **An HTML error body is reduced to plain text completely.** CodeQL alert 7 (`js/incomplete-multi-character-sanitization`): the single-pass tag strip in `src/api-client.ts` left `<script>` behind from `<scr<script>ipt>`. Any `<` or `>` left after the strip is now removed too. The text only ever reached logs and error messages, never HTML.
 
 ### Changed
 - **`@actions/github` is gone.** The run context (repository, run id, actor, SHA, ref, workflow) is read from the runner's `GITHUB_*` variables, the same ones `@actions/github` read. The request body Zekt receives is byte-identical. This removes octokit from the bundle.
