@@ -51,4 +51,10 @@ describe('getRunContext', () => {
     void _omitted;
     expect(() => getRunContext(rest)).toThrow(/GITHUB_REPOSITORY/);
   });
+
+  it('reads an unset optional variable as empty (and an unset run id as NaN), as @actions/github did', () => {
+    const ctx = getRunContext({ GITHUB_REPOSITORY: 'a/b' });
+    expect(ctx).toMatchObject({ repository: 'a/b', actor: '', sha: '', ref: '', workflow: '' });
+    expect(Number.isNaN(ctx.runId)).toBe(true);
+  });
 });
