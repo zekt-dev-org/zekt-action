@@ -1324,11 +1324,16 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 **Open item, outside spec 187's phases: several sends in one run.**
 - The action has no `step-id` input on the standard path, so every event a run sends gets the step `default`.
 - In a customer workflow that calls zekt-action more than once in the same run, every send after the first is therefore answered 200 and dropped. Meanwhile the action outputs `status: success` and the first send's `event-id`.
-- Asked Core:
-  - where it takes the step id from for a non-orchestration event;
-  - whether an additive `step-id` input is right, defaulting to something unique per step such as `GITHUB_ACTION`. That default would change the de-duplication for existing callers, so it needs Core's and the owner's view;
-  - whether the response should mark a duplicate, for example `duplicate: true`.
-- The integration test should also change: give each send its own correlation, or assert that the de-duplication happens. No change is made until Core answers.
+- **Core's answer (2026-12-04): Zekt delivers at most one event per workflow run, by design.**
+  - **Where the step id comes from.** A body `stepId` (`EventReceiverFunction.cs:795ff.`), or `orchestration_step_ref.step_id` for a step output, otherwise `"default"` (:408-410). The run id and the attempt come from the token. The correlation is `{runId}-{stepId}`, or `{runId}-attempt{n}-{stepId}` (KP-CORR-01).
+  - **Delivery happens at run completion, not at `events/receive`.** The `workflow_run.completed` webhook reads `{runId}-default`, and otherwise *one* pending correlation of that run attempt (`LookupCorrelationByRunId`, `FirstOrDefault`, `WebhookReceiverFunction.cs:1360-1395`).
+  - **So a `step-id` input would not help.** Every send would be stored, but only one would still be delivered, and nondeterministically. That is worse than today. Delivering several events per run would change KP-CORR-01, the one-fan-out rule (KP-EVENT-03), billing and consumer de-duplication (`zekt.correlationId`). That is the owner's decision and its own spec.
+  - **Marking a duplicate** with an additive `duplicate: true` in the 200 response: yes in principle. It is a contract change to `events-receive-response.json` (KP-ACTION-04), an R5 pair with Core first, and it needs the owner's yes. With that field the action could warn that a send was not delivered.
+  - **Core is raising the multi-event model and the duplicate field with the owner, separately from spec 187.**
+- **What zekt-action can do without Core:**
+  - **Document the rule** in the README and SECURITY.md: one Zekt event per workflow run; the first send wins; later sends in the same run are acknowledged but not delivered.
+  - **Fix the integration test**, so it no longer presents three de-duplicated sends as three successes. For example, assert that a second send in the same run returns the first send's `event-id`.
+  - Not started; waiting for the owner's go-ahead.
 
 **Integration test against Zekt, first run** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
 - The 3.4.0 bundle itself works: it got an OIDC token, sent the event and reported Zekt's answer.
