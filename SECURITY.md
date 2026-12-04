@@ -14,6 +14,28 @@ path it names exists.
 
 Version numbers are `MAJOR.MINOR.PATCH`, with MINOR and PATCH 0–99 and never zero-padded.
 
+## Verifying a release
+
+**Every release from 3.3.8 on is built and attested by the release workflow** (`.github/workflows/release.yml`).
+Before it publishes anything, the workflow checks:
+- that the tagged commit is on `main`;
+- that the tag equals `package.json`'s version;
+- that lint and tests pass;
+- that `dist/` is exactly what `src/` builds to.
+
+It then records a build-provenance attestation for `dist/index.js` and `action.yml`. To verify one, run this in a
+checkout of the tag:
+
+```sh
+gh attestation verify dist/index.js --repo zekt-dev-org/zekt-action
+```
+
+**How the repository is protected:**
+- Every workflow pins third-party actions to a full commit SHA and starts from `permissions: {}`.
+- Dependabot keeps those pins and the npm dependencies current (`.github/dependabot.yml`).
+- CodeQL and OpenSSF Scorecard run on `main`.
+- Changes to `dist/`, `action.yml` and `.github/` need the owner's review (`.github/CODEOWNERS`).
+
 ## Reporting a vulnerability
 
 Do **not** open a public issue. Use either:

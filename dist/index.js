@@ -31119,7 +31119,7 @@ exports.USER_AGENT = exports.VERSION = void 0;
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-exports.VERSION = '3.3.7';
+exports.VERSION = '3.3.8';
 exports.USER_AGENT = `zekt-action/${exports.VERSION}`;
 
 

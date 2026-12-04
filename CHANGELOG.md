@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.8] - 2026-12-04
+
+**The release pipeline is hardened, and releases are verifiable** (spec 187 Phase 2). Nothing in the action's behaviour changes.
+
+### Security
+- **Least privilege.** Every workflow starts from `permissions: {}`, and each job asks only for what it needs. The release job alone holds `contents: write`. Checkouts that don't push set `persist-credentials: false`.
+- **Pinned actions.** Every third-party action is pinned to a full commit SHA. Dependabot keeps those pins and the npm dependencies current.
+- **CI runs the real checks:** `npm ci`, lint, tests and build. It fails when `dist/` is not exactly what `src/` builds to, and runs `npm audit` on production dependencies, non-blocking until 3.4.0.
+- **The release workflow verifies before it publishes.** It refuses a tag that is not on `main` or that differs from `package.json`'s version. It lints, tests, rebuilds and checks `dist/` before publishing anything. It passes values to scripts through `env:`.
+- **Build provenance.** Every release records a provenance attestation for `dist/index.js` and `action.yml`. Verify it with `gh attestation verify dist/index.js --repo zekt-dev-org/zekt-action`.
+- **CodeQL and OpenSSF Scorecard run on `main`,** and `.github/CODEOWNERS` requires the owner's review for `dist/`, `action.yml` and `.github/`.
+- The integration test passes the action's outputs to its scripts through `env:`.
+
+### Removed
+- `delete-workflow-entries.ps1`, which deleted every workflow run and artifact and with them the CI audit trail. Run history now follows GitHub's Actions retention settings.
+- **Files in `dist/` that the action never loads.** The action runs only `dist/index.js`, which `ncc` builds. Removed:
+  - leftover `tsc` output: `api-client.js`, `main.js`, `shield.js`, `types.js` and `utils.js`, with their maps;
+  - the `*.d.ts` declaration files and their maps. The maps embedded the absolute path of the machine that built them, so CI's drift check could never pass. `tsconfig.json` no longer emits declarations.
+
+### Changed
+- `.gitattributes` keeps `dist/` LF on every checkout, so the drift check compares like with like.
+
 ## [3.3.7] - 2026-12-04
 
 **SECURITY.md now describes what the action actually does** (spec 187 Phase 1). Nothing in the action's behaviour changes, except two log lines.

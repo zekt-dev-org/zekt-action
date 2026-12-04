@@ -6,25 +6,22 @@ on:
     # Run daily at 2 AM UTC
     - cron: '0 2 * * *'
 
+# Least privilege: nothing at workflow level; the job asks for what it needs (spec 187 Phase 2).
+permissions: {}
+
 jobs:
   test-action:
     runs-on: ubuntu-latest
     permissions:
       id-token: write   # Required for OIDC authentication
       contents: read
-    
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
-      
-      - name: Verify jq is available
-        run: |
-          if ! command -v jq &> /dev/null; then
-            echo "Error: jq is not installed"
-            exit 1
-          fi
-          echo "✅ jq is available: $(jq --version)"
-      
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Test action with valid payload
         id: test_valid
         uses: ./
@@ -37,24 +34,26 @@ jobs:
               "workflow": "Integration Test",
               "run_number": ${{ github.run_number }}
             }
-      
+
+      # Outputs reach the script through env:, never through ${{ }} inside run: (SECURITY.md).
       - name: Verify success output
+        env:
+          STATUS: ${{ steps.test_valid.outputs.status }}
+          EVENT_ID: ${{ steps.test_valid.outputs.event-id }}
         run: |
-          if [ "${{ steps.test_valid.outputs.status }}" != "success" ]; then
-            echo "Error: Action did not succeed"
-            echo "Status: ${{ steps.test_valid.outputs.status }}"
+          if [ "$STATUS" != "success" ]; then
+            echo "Error: Action did not succeed (status: $STATUS)"
             exit 1
           fi
           echo "✅ Action succeeded"
-          echo "Event ID: ${{ steps.test_valid.outputs.event-id }}"
-          echo "Consumers Notified: ${{ steps.test_valid.outputs.consumers-notified }}"
-      
+          echo "Event ID: $EVENT_ID"
+
       - name: Test with minimal payload
         id: test_minimal
         uses: ./
         with:
           event-type: 'minimal-test'
-      
+
       - name: Test with complex payload
         id: test_complex
         uses: ./
@@ -72,7 +71,7 @@ jobs:
                 "commit": "${{ github.sha }}"
               }
             }
-      
+
       - name: Test with invalid JSON (should fail)
         id: test_invalid
         uses: ./
@@ -80,10 +79,12 @@ jobs:
           event-type: 'invalid-json-test'
           payload: '{invalid json}'
         continue-on-error: true
-      
+
       - name: Verify invalid JSON test failed as expected
+        env:
+          STATUS: ${{ steps.test_invalid.outputs.status }}
         run: |
-          if [ "${{ steps.test_invalid.outputs.status }}" == "success" ]; then
+          if [ "$STATUS" == "success" ]; then
             echo "Error: Invalid JSON test should have failed"
             exit 1
           fi

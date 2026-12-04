@@ -1,0 +1,2 @@
+# ncc writes LF; keep dist/ LF on every checkout so the CI drift check compares like with like (spec 187 Phase 2).
+dist/** text eol=lf

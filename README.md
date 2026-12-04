@@ -677,6 +677,10 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 - 🔐 **No secrets to manage** — Authentication is automatic via OIDC
 - ✅ **Token masking** — OIDC tokens are masked in logs
 - 🔒 **Repository verification** — Backend validates token claims match the repository
+- 🧾 **Verifiable releases (3.3.8+)** — every release carries a build-provenance attestation. Verify it in a checkout of the tag with `gh attestation verify dist/index.js --repo zekt-dev-org/zekt-action`
+- ⚠️ **Step outputs are untrusted input** — pass them to scripts through `env:`, never `${{ }}` inside `run:`
+
+See [SECURITY.md](SECURITY.md) for the full model and how to report a vulnerability.
 
 ## Migrating from Previous Versions
 
