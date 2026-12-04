@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import * as core from '@actions/core';
 import { HttpClient } from '@actions/http-client';
+import { USER_AGENT } from './version';
 import {
   ConsumerKey,
   ShieldKeysRequest,
@@ -16,7 +17,7 @@ export async function getConsumerKeys(
   oidcToken: string,
   repository: string
 ): Promise<ConsumerKey[]> {
-  const client = new HttpClient('zekt-action/3.3.6');
+  const client = new HttpClient(USER_AGENT);
   const endpoint = `${apiUrl}/api/shield/keys`;
 
   const requestBody: ShieldKeysRequest = {

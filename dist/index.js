@@ -29932,8 +29932,9 @@ exports.sendEvent = sendEvent;
 exports.submitOrchestration = submitOrchestration;
 exports.getOrchestrationStatus = getOrchestrationStatus;
 const http_client_1 = __nccwpck_require__(4844);
+const version_1 = __nccwpck_require__(311);
 function makeClient() {
-    return new http_client_1.HttpClient('zekt-action/3.3.6');
+    return new http_client_1.HttpClient(version_1.USER_AGENT);
 }
 function authHeaders(oidcToken, repository) {
     return {
@@ -30834,11 +30835,12 @@ exports.encryptPayload = encryptPayload;
 const crypto = __importStar(__nccwpck_require__(6982));
 const core = __importStar(__nccwpck_require__(7484));
 const http_client_1 = __nccwpck_require__(4844);
+const version_1 = __nccwpck_require__(311);
 /**
  * Get consumer public keys from Zekt backend
  */
 async function getConsumerKeys(apiUrl, oidcToken, repository) {
-    const client = new http_client_1.HttpClient('zekt-action/3.3.6');
+    const client = new http_client_1.HttpClient(version_1.USER_AGENT);
     const endpoint = `${apiUrl}/api/shield/keys`;
     const requestBody = {
         repository,
@@ -31100,6 +31102,26 @@ function extractWorkflowPath(context) {
         `Using workflow name instead.`);
     return `.github/workflows/${context.workflow}.yml`;
 }
+
+
+/***/ }),
+
+/***/ 311:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.USER_AGENT = exports.VERSION = void 0;
+/**
+ * The released version of this action, and the user agent every HTTP call sends.
+ *
+ * package.json, the first version heading in CHANGELOG.md and this constant must agree
+ * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
+ * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
+ */
+exports.VERSION = '3.3.6';
+exports.USER_AGENT = `zekt-action/${exports.VERSION}`;
 
 
 /***/ }),
