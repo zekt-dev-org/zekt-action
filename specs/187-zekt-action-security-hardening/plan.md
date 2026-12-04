@@ -28,6 +28,14 @@ read-only pass over zektMainWeb at `9e477516`.
 
 Core's "agree" is a technical position. For the owner-gated rows, it is not the owner's yes.
 
+*Amended 2026-12-04 (owner decisions):*
+- **Where the answers come from.** In the `zekt-action-to-core` session, the owner answered every open question in
+  § 13 and every owner-gated row in § 12 by choosing from options Core put to them. Each answer is recorded in place
+  with the chosen option's label quoted.
+- **Nothing left open.** § 13 has no open question.
+- **A changed premise (Q2).** The malformed tags are `v` and `v.0.1`, which are public, plus `vv1.0.0`, which was
+  never pushed (§ 4.1).
+
 **Spec number.** 187, claimed in Core by the pointer README's commit (`7a957516`). Under Core's rule
 (`zektMainWeb/docs/working-in-this-repo.md:86-87`, "The committed claim wins"), that commit is the claim. Q1 is
 closed.
@@ -165,8 +173,13 @@ to two digits.
 
 ### 4.1 Problem
 - Nothing enforces the scheme in § 3. A typo such as `v3.4.00` or `v3.100.0` would be tagged and released.
-- `release.yml` triggers on `v*`. A malformed tag starts a full release and force-moves a malformed major tag. A tag
-  `vv1.0.0` already exists: it gives `VERSION=v1.0.0`, `MAJOR_VERSION=v1`, and so moves a tag named `vv1`.
+- `release.yml` triggers on `v*`. A malformed tag starts a full release and force-moves a malformed major tag.
+  **It has already happened.**
+  - The public tag `v.0.1` gave `VERSION=.0.1`, then `MAJOR_VERSION=` (empty), and the workflow created and pushed
+    the annotated tag **`v`**, made by github-actions.
+  - Both `v` and `v.0.1` are on GitHub, each with a GitHub release, "Release v" and "Release v.0.1", dated
+    2026-01-23. This was checked with `git ls-remote --tags origin` and `gh release list` on 2026-12-04.
+  - A third malformed tag, `vv1.0.0`, exists **only locally** and was never pushed.
 - The version lives in three places (`package.json`, `src/api-client.ts:11`, `src/shield.ts:19`). A test keeps them
   equal, but each bump still means hand-editing three files.
 
@@ -181,7 +194,15 @@ to two digits.
 3. **`create-release.ps1`** refuses to produce a MINOR or PATCH above 99 and says to release the next MAJOR instead.
 4. **A new test, `__tests__/changelog-version.test.ts`,** checks that the first `## [x.y.z]` heading in `CHANGELOG.md`
    equals `package.json`'s version.
-5. **Optional: one version constant.** Export `USER_AGENT` from `src/version.ts` and import it in `api-client.ts` and
+5. **Delete the three malformed tags (Q2, owner chose "Delete all three").**
+   - The tags: the local `vv1.0.0`, and the public `v` and `v.0.1` together with their GitHub releases.
+   - **This cannot be undone** for anyone who pinned `@v` or `@v.0.1`.
+   - It runs as a Phase 0 step, and only after the owner confirms again in the session at the moment it runs. The
+     2026-12-04 approval is the decision, not the go-ahead for a specific run.
+   - It runs after the `release.yml` trigger fix (item 2), so no new malformed tag can appear in between.
+   - Commands, for reference: `gh release delete v --cleanup-tag`, `gh release delete v.0.1 --cleanup-tag` and
+     `git tag -d vv1.0.0`. Then check with `git ls-remote --tags origin` that both public tags are gone.
+6. **Optional: one version constant.** Export `USER_AGENT` from `src/version.ts` and import it in `api-client.ts` and
    `shield.ts`. The user-agent test then checks one file. It removes the class of bug the test's own comment
    describes, where the user agent in `shield.ts` stayed at 2.0.2 through several releases.
 
@@ -190,12 +211,13 @@ None. Core does not parse the version, and its public-snippet test allows only `
 Row **A0.1** (§ 12) records that as a confirmation, not as work.
 
 ### 4.4 Considerations, risks, dependencies
-- **Whether to delete the malformed `vv1.0.0` tag is the owner's decision (Q2).** Deleting a public tag breaks anyone
-  who pins it, however unlikely that is.
+- **Deleting `v` and `v.0.1` breaks any workflow that pinned `@v` or `@v.0.1`.** The owner accepted this (Q2).
+  Deleting `vv1.0.0` affects only the local checkout.
 - The stricter trigger means a mistyped tag no longer releases anything at all. That is the intent.
 
 ### 4.5 Acceptance
-- A tag `v3.4.00`, `v3.100.0` or `vv3.4.0` fails at the first step of `release.yml`.
+- A tag `v3.4.00`, `v3.100.0`, `vv3.4.0` or `v.0.1` fails at the first step of `release.yml`.
+- `git ls-remote --tags origin` lists neither `v` nor `v.0.1`, and their releases are gone.
 - `v3.10.0` releases and moves `v3`.
 - All tests pass.
 
@@ -226,9 +248,9 @@ Rewrite `SECURITY.md` to describe what the code actually does:
    unsupported.
 2. **Reporting.** GitHub private vulnerability reporting on this repository (the owner enables it under Settings, as
    in § 6.2 h), plus Zekt's published RFC 9116 contact, `https://www.zekt.dev/.well-known/security.txt`.
-   - Link to that file rather than copying the address, so there is one source. Core's
-     `tests/security-surface.test.mjs` guards the file.
-   - **Publish no response times until the owner sets them (Q7).**
+   - **Owner's choice (Q7, "hello@ + GitHub"):** `SECURITY.md` names `mailto:hello@zekt.dev`, the same contact as
+     `security.txt`, and links to that file. Core's `tests/security-surface.test.mjs` guards it. Core changes nothing.
+   - **No response-time promises** until the owner sets them.
 3. **Authentication model.**
    - A GitHub OIDC token with audience `api://zekt`, issued per run and masked with `core.setSecret`.
    - Refreshed every four minutes during `wait: true`.
@@ -268,8 +290,8 @@ Add `__tests__/security-md.test.ts`. It collects every back-ticked repository pa
 - **A1.3:** the disclosure contact (Q7). Core already publishes `https://www.zekt.dev/.well-known/security.txt`, with
   `Contact: mailto:hello@zekt.dev`, expiring 2027-10-01.
 
-  By default, `SECURITY.md` points at that file and at GitHub private vulnerability reporting. A dedicated security
-  address and any promised response times are the owner's decision; Core is asking the owner.
+  **Owner: "hello@ + GitHub".** `SECURITY.md` names that address and GitHub private vulnerability reporting, with no
+  response times yet. Core changes nothing.
 
 ### 5.4 Considerations, risks, dependencies
 - No runtime change and no risk to callers.
@@ -347,10 +369,12 @@ h. **Repository settings.** These are the owner's to change, not code:
    - a branch ruleset on `main`: PR required, the checks from item c required, no force-push;
    - a tag ruleset on `v*`: only the release workflow, through its bypass, and admins may create or move tags;
    - private vulnerability reporting, secret scanning and push protection switched on;
-   - immutable releases for `vX.Y.Z` (Q8).
+   - immutable releases for `vX.Y.Z`. **Owner: "Yes, after a test" (Q8).** Switch them on only after a throw-away
+     release proves the workflow can still move `v3`. The same test checks the effect on `v2`, which has a release
+     object of its own. This is a repository setting, changed by the owner.
 
-i. **`delete-workflow-entries.ps1`:** retire it, or limit it to runs older than a retention window and remove it from
-   the repository root (Q9).
+i. **Delete `delete-workflow-entries.ps1`. Owner: "Retire it" (Q9).** Run history is then governed by GitHub's
+   Actions retention settings.
 
 ### 6.3 Core: implications and alignment
 - No API, contract or behaviour change. Callers see the same action.
@@ -543,7 +567,8 @@ b. **Field-name allow-list.** Two charsets are involved, and they must not be co
    template can address, and every field a workflow can read today, keeps its output.
 
 c. **Collision guard.** Build the full name → (step, field) map before writing anything.
-   - A name produced by two different pairs is written for neither, and a warning names both pairs (Q5).
+   - A name produced by two different pairs is written for neither, and a warning names both pairs. Owner: "Write
+     neither + warn" (Q5).
    - These names are reserved: the always-present outputs `execution_status`, `excluded_steps` and
      `step_<id>_status`, plus `resumed_from` and `attempt`, which spec 184 introduces (A4.6). An output field that
      would collide with a reserved name is skipped.
@@ -554,7 +579,7 @@ d. **A new structured output, `step_outputs`.** It is additive: one JSON object
    - GitHub limits a job's outputs to 1 MB in total, and Core caps a body at about 1 M characters. When the JSON
      would exceed 900 KB, the output is left out with a warning.
 
-e. **Value encoding (Q4).** Strings are written unchanged. Numbers and booleans keep `String(value)`. Objects and
+e. **Value encoding. Owner: "JSON" (Q4).** Strings are written unchanged. Numbers and booleans keep `String(value)`. Objects and
    arrays become `JSON.stringify(value)` instead of `"[object Object]"` or `"1,2"`.
 
    This changes the value of an output that is useless today ("[object Object]"), so it is called out in the
@@ -579,7 +604,12 @@ h. **Escape the standard-path summary cells** (`main.ts:137,146`) with the same 
   - Whether the action still writes dotted fields as outputs is the action's call. It does, as described in 8.2 b.
 
   *Core: agree with change.* The change is the charset without `.`.
-- **A4.2 — step_id charset in Core (Core-only, not gating, needs the owner's yes because it changes KP-ACTION-09).**
+- **A4.2 — step_id charset in Core (Core-only, not gating). Owner: "Refuse / \ ? # now".**
+  - Core refuses those four characters at validation.
+  - It counts stored step IDs outside `^[a-zA-Z0-9_-]{1,64}$`, and enforces the rest only if the count is 0.
+  - KP-ACTION-09 is amended in place.
+
+  Background:
   - Core checks only that step IDs are unique (`OrchestrationPlanValidator.cs:53-60`). The missing format check is
     KP-ACTION-09, a known gap; step IDs end up in Cosmos ids `step-{exec}-{step}` (`catalogue.md:3229-3234`). The
     action already enforces `^[a-zA-Z0-9_-]{1,64}$` on submit, but other submitters (console, MCP) may not.
@@ -760,7 +790,8 @@ permanent.
 6. README input table, `SECURITY.md` and the CHANGELOG all name the new default and how to keep the old host.
 
 ### 10.3 Core: implications and alignment
-- **A6.1 — decision amendment (needs the owner's yes).** Two texts change, in place:
+- **A6.1 — decision amendment. Owner: "Approve both" (with A6.4).** The amendments land in place with Phase 6's Core
+  work. Two texts change:
   - `docs/decisions/environments.md:69-79`, which scopes `api.zekt.dev` to webhooks only ("zekt-action, MCP and
     every URL shown to a user still come from `publicApiBaseUrl`, unchanged"), is amended to include zekt-action's
     `zekt-api-url`;
@@ -794,8 +825,10 @@ permanent.
   - It reaches production through the normal staging → promote → production deploy, which the owner runs.
 
   **This is the gate for merging Phase 6.**
-- **A6.4 — keep the old name, for good (needs the owner's yes).** Core never releases the `fxdevzektapp` Function App
-  name.
+- **A6.4 — keep the old name, for good. Owner: "Approve both" (with A6.1).** Core never releases the `fxdevzektapp`
+  or `fxstagzektapp` Function App names.
+  - **Consequence accepted by the owner:** the old app must stay alive for good, even through a future move from the
+    Y1 plan to Flex Consumption (`docs/deferred/dispatch.md`).
   - If the app is ever replaced, the replacement keeps the old name as a reserved app that refuses requests.
   - This is the only protection for callers pinned to releases before 3.7.0. Those include the `@v2.1.0` example
     pins (A2.1).
@@ -952,7 +985,8 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
    format.
    - When it is set, encryption refuses any consumer whose key fingerprint does not match its pin. The error names
      the consumer and both fingerprints.
-   - It warns about any consumer that is returned but has no pin. Whether that should be refused instead is Q10.
+   - It warns about any consumer that is returned but has no pin. Owner: "Warn" (Q10). There is no strict input for
+     now.
    - It warns about any pinned consumer that is not returned at all, because a pin that never matches is usually
      stale.
 2. **When the input is not set, behaviour is exactly as in 7a** (R2).
@@ -979,13 +1013,14 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
     shortened one appears in the status line (:679).
   - **Provider side:** each consumer's fingerprint in the provider's subscriber view is new work.
   - Showing it to providers exposes nothing new, because they already receive the key itself.
-- **A7.4 — who may replace a key (owner decision, Q6).**
-  - Core recommends:
-    - owner and admin roles only;
-    - notify account members when the key changes;
-    - record the acting **member**, not just the account, in the audit entry.
-  - KP-SHIELD-01 already records the missing role check as "nobody has decided".
-  - Strictly, this narrows who can do something today, so it is the owner's decision under R1. It does not gate 7b.
+- **A7.4 — who may replace a key. Owner: "Owner/admin + notify" (Q6).**
+  - Only the owner and admin roles may upload, replace or delete a consumer's Shield key.
+  - Every account member is notified when the key changes.
+  - The audit entry names the acting **member**, not only the account.
+
+  This is Core work and does not gate 7b. When it is built, it amends KP-SHIELD-01's note, which today records the
+  missing role check as "nobody has decided". It narrows who can act today, and the owner chose that knowingly
+  under R1.
 - **A7.5 — rotation and pins.** Before a consumer's key changes, it is useful if Core can tell providers about it
   (for example, a notice in their subscriber list), so pins are updated before runs fail. Optional.
 
@@ -1042,7 +1077,8 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
   recipe. The page says how to declare v2 support once the consumer's workflow uses it. Both recipes are tested
   against the fixture.
 - **A7.9 — no Core decryption, still.** Core does not decrypt or verify v2 envelopes either. KP-SHIELD-02 is amended
-  in place to name both versions; that needs the owner's yes.
+  in place to name both versions. **Owner: "Approve in principle".** The two-version approach is agreed. The
+  amendment text lands with Phase 7c's Core commit, and nothing is recorded in Core before then.
 
   Core keeps detecting envelopes by `type` and forwards them unchanged and in order, so KP-SHIELD-02's "forwarded as
   sent" mutation keeps holding. The KP-SHIELD-07 skip is also by `type`. *Core: agree with A7.6, A7.8 and A7.9.*
@@ -1075,7 +1111,7 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 - **Core:** the technical position from the `zekt-action-to-core` review (2026-12-04, zektMainWeb `9e477516`):
   - ✔ agree, or agree with a change that has been applied in this spec;
   - ✘ declined;
-  - ◐ waiting on the owner.
+  - ◐ waiting on the owner. No row is waiting any more as of 2026-12-04.
 - **Owner:** rows that also need the owner's yes, because they change a key property, a published contact or a
   permission.
 - **Action:** zekt-action accepts the row as written now.
@@ -1087,52 +1123,55 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 | A0.1 | 0 | Core parses no version; `@v3` snippets unaffected | confirmation | no | ✔ | — | ✔ |
 | A1.1 | 1 | Shield trust-model wording: SPKI RSA ≥ 2048, release binding, any member can replace a key | wording | yes | ✔ (with change) | — | ✔ |
 | A1.2 | 1 | fix "RSA-4096" in `Shield.js:326` and `zekt-terminology.html:400`; keep the floor | wording (Core) | no | ✔ | — | ✔ |
-| A1.3 | 1 | disclosure contact: `security.txt` + GitHub reporting; no response times yet (Q7) | decision | yes | ◐ | **yes** | ✔ |
+| A1.3 | 1 | disclosure contact: `mailto:hello@zekt.dev` + GitHub reporting; no response times (Q7) | decision | yes | ✔ | ✔ "hello@ + GitHub" | ✔ |
 | A2.1 | 2 | example repositories: `@main` → `@v3` (in those repositories) | optional | no | ✔ | owner's work | ✔ |
 | A2.2 | 2 | document attestation checks (**zekt-docs**) | optional | no | ✔ | — | ✔ |
 | A3.1 | 3 | HTTPS-only confirmed; the `http:` refusal is the named R2 exception | confirmation | yes | ✔ | — | ✔ |
 | A3.2 | 3 | known hosts under `knownHosts` in the endpoint fixture, derived from both infra-configs | contract | yes | ✔ (with change) | — | ✔ |
 | A3.3 | 3 | `jti` replay cache | optional, Core-only | no | ✘ declined | — | — |
 | A4.1 | 4 | template-addressable charset `^[a-zA-Z0-9_-]{1,128}$`; advisory only, never refused | agreement | yes | ✔ (with change) | — | ✔ |
-| A4.2 | 4 | step_id: refuse `/ \ ? #` now; measure the rest first | Core-only | no | ✔ | **yes** (KP-ACTION-09) | — |
+| A4.2 | 4 | step_id: refuse `/ \ ? #` now; measure the rest first | Core-only | no | ✔ | ✔ "Refuse / \ ? # now" (KP-ACTION-09 amended) | — |
 | A4.3 | 4 | non-object outputs no longer turn status into a 500; test first | Core fix | no | ✔ | — | ✔ |
 | A4.4 | 4 | `env:` pattern: no change in Core's `public/`; customer docs in **zekt-docs** | docs | yes | ✔ | — | ✔ |
 | A4.5 | 4 | spec 185 interplay | coordination | no | ✔ | — | ✔ |
 | A4.6 | 4 | reserve `resumed_from` and `attempt` (spec 184) | coordination | no | ✔ | — | ✔ |
 | A5.1 | 5 | request body byte-identical; `workflowPath` only from `GITHUB_WORKFLOW_REF` | confirmation | yes | ✔ | — | ✔ |
-| A6.1 | 6 | amend `environments.md:69-79` and KP-ACTION-12 (`:87-112`) | decision | yes | ✔ (with change) | **yes** | ✔ |
+| A6.1 | 6 | amend `environments.md:69-79` and KP-ACTION-12 (`:87-112`) | decision | yes | ✔ (with change) | ✔ "Approve both" | ✔ |
 | A6.2 | 6 | endpoint fixture keeps the 3.0.4 hosts and adds 3.7.0 (`releases`) | contract | yes | ✔ (with change, C1) | — | ✔ |
 | A6.3 | 6 | post-Stage-3 smoke check on `api.<env>` and `fx<env>zektapp` | test | **yes** | ✔ (Core takes it) | runs deploys | ✔ |
-| A6.4 | 6 | the `fxdevzektapp` name is never released: amend KP-ACTION-12, no new KP | commitment | **yes** | ✔ (with change) | **yes** | ✔ |
+| A6.4 | 6 | the `fxdevzektapp` name is never released: amend KP-ACTION-12, no new KP | commitment | **yes** | ✔ (with change) | ✔ "Approve both" (the old app stays alive for good) | ✔ |
 | A6.5 | 6 | migration measured by host (App Insights KQL) | additive | no | ✔ | — | ✔ |
 | A6.6 | 6 | one host for all four calls (Q3) | — | — | ✘ two hosts kept | — | ✔ |
 | A6.7 | 6 | certificate-expiry alert for `api.zekt.dev` | ops (Core) | **yes** | ✔ | — | ✔ |
 | A7.1 | 7a | same fingerprint (`SHA256:AB:…` over SPKI); Core hashes the parsed SPKI; PKCS#1 count; top-level `fingerprints` vector in `shield-envelope.json` (R5, Core first) | confirmation + contract | yes | ✔ (with change, C3/C4) | — | ✔ |
 | A7.2 | 7b | `fingerprint` and `uploadedAt` in the keys response | contract (C2) | yes | ✔ (with change) | — | ✔ |
 | A7.3 | 7b | fingerprints shown to the consumer (exists) and to the provider (new) | UI | yes | ✔ | — | ✔ |
-| A7.4 | 7b | key replacement limited to owner and admin; notify; audit the acting member (Q6) | permission | no | ◐ | **yes** | — |
+| A7.4 | 7b | key replacement limited to owner and admin; notify; audit the acting member (Q6) | permission (Core) | no | ✔ | ✔ "Owner/admin + notify" | — |
 | A7.5 | 7b | notice to providers before a key rotation | optional, later | no | ✔ | — | ✔ |
 | A7.6 | 7c | versioned `shield-envelope.json`, v1 unchanged | contract | yes | ✔ | — | ✔ |
 | A7.7 | 7c | `envelopeVersions`, set only by the consumer | contract (C2) | yes | ✔ (with change) | — | ✔ |
 | A7.8 | 7c | v2 recipes (Node and PowerShell), tested against the fixture | docs + tests | yes | ✔ | — | ✔ |
-| A7.9 | 7c | KP-SHIELD-02 amended in place for two versions | properties | yes | ✔ | **yes** | ✔ |
+| A7.9 | 7c | KP-SHIELD-02 amended in place for two versions | properties | yes | ✔ | ✔ "Approve in principle" (the text lands with 7c) | ✔ |
 
 ---
 
-## 13. Open questions
+## 13. Questions and answers
 
-| # | Question | Needed before |
-|---|---|---|
-| Q1 | ~~Spec number?~~ **Answered: 187.** The owner approved the pointer README, and Core committed it as `7a957516` (`zektMainWeb/specs/187-zekt-action-security-hardening/README.md`). | — |
-| Q2 | Delete the malformed public tag `vv1.0.0`? Deleting it breaks anyone pinned to it, however unlikely. | Phase 0 |
-| Q3 | ~~Keep two hosts, or plan A6.6 (one host)?~~ **Closed: two hosts** (A6.6, KP-AUTH-02). | — |
-| Q4 | Write object and array output values as JSON (proposed) instead of `String(value)`? | Phase 4 |
-| Q5 | For colliding output names: write neither and warn (proposed), or first wins and warn? | Phase 4 |
-| Q6 | Restrict Shield key replacement to owner and admin roles in Core (A7.4)? | Phase 7b (not gating) |
-| Q7 | Core already publishes `security.txt` (`Contact: mailto:hello@zekt.dev`). Is that the contact, or does the owner want a dedicated security address? Which response times, if any? Core is asking the owner. | Phase 1 |
-| Q8 | Turn on GitHub immutable releases for `vX.Y.Z`? The moving `v3` tag has no release object, so it stays movable. Verify before switching it on. | Phase 2 |
-| Q9 | Retire `delete-workflow-entries.ps1`, or keep it limited to a retention window? | Phase 2 |
-| Q10 | With `shield-key-pins` set, should a returned consumer without a pin be refused (strict) or only warned about (proposed)? | Phase 7b |
+**All answered.** The owner answered Q2 and Q4–Q10 in the `zekt-action-to-core` session on 2026-12-04, choosing from
+options Core put to them. The chosen option's label is quoted.
+
+| # | Question | Answer | Applies in |
+|---|---|---|---|
+| Q1 | Spec number? | **187.** The owner approved the pointer README, and Core committed it as `7a957516` (`zektMainWeb/specs/187-zekt-action-security-hardening/README.md`). | — |
+| Q2 | Malformed tags? | **"Delete all three":** local `vv1.0.0`, and public `v` and `v.0.1` with their releases. Cannot be undone. Runs as a Phase 0 step, with the owner confirming again at the moment it runs. | Phase 0 (§ 4.2 item 5) |
+| Q3 | One host or two? | **Two hosts** (A6.6, KP-AUTH-02). | — |
+| Q4 | Non-string output values? | **"JSON":** objects and arrays become `JSON.stringify(value)`. | Phase 4 (8.2 e) |
+| Q5 | Colliding output names? | **"Write neither + warn".** | Phase 4 (8.2 c) |
+| Q6 | Who may replace a Shield key? | **"Owner/admin + notify",** and the audit entry names the acting member. This is Core work and does not gate 7b. | Phase 7b (A7.4) |
+| Q7 | Security contact? | **"hello@ + GitHub":** `mailto:hello@zekt.dev`, as in `security.txt`, plus GitHub private vulnerability reporting. No response times yet. | Phase 1 (§ 5.2) |
+| Q8 | Immutable releases? | **"Yes, after a test":** a throw-away release must first prove `v3` can still be moved. Also check the effect on `v2`. A repository setting, changed by the owner. | Phase 2 (6.2 h) |
+| Q9 | `delete-workflow-entries.ps1`? | **"Retire it":** delete the script and rely on GitHub's Actions retention settings. | Phase 2 (6.2 i) |
+| Q10 | A consumer without a pin, when pins are set? | **"Warn".** There is no strict input for now. | Phase 7b (§ 11.3) |
 
 ---
 
@@ -1144,7 +1183,7 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 | L9 | The standard-path job summary does not escape `event-type` or `eventId` (`main.ts:137,146`) | Folded into **Phase 4** (8.2 h) |
 | L10 | `x-github-repository` is a header the client sets | **Closed, no action.** Core checks it: `events/receive` and `shield/keys` ignore the header and require body `repository` to equal the token claim (`EventReceiverFunction.cs:203-209`, `GetSubscriberKeysFunction.cs:105-111`). Submit and status require the header to equal the claim, with 400 if missing and 401 if different (`SubmitOrchestrationFunction.cs:74-79,120-126`, `GetOrchestrationStatusFunction.cs:65-70,87-92`). Every path then binds the token's `repository_id` (`Helpers/RepositoryIdentityBinding.cs:40-71`). Spec 178 P7 promises no wire change for zekt-action. |
 | L11 | `release.yml` interpolates `${{ }}` into `run:` | Folded into **Phase 2** (6.2 e) |
-| L12 | Malformed tag `vv1.0.0`; leftover tsc output next to the bundle in `dist/`; `delete-workflow-entries.ps1` | **Phase 0** (Q2), **Phase 2** (6.2 d: the drift check uses a clean `dist/`; 6.2 i) |
+| L12 | Malformed tags (`v` and `v.0.1`, public; `vv1.0.0`, local); leftover tsc output next to the bundle in `dist/`; `delete-workflow-entries.ps1` | **Phase 0** (Q2: delete all three), **Phase 2** (6.2 d: the drift check uses a clean `dist/`; 6.2 i: retire the script) |
 
 ## Appendix B — Evidence (2026-12-04)
 
