@@ -1,5 +1,6 @@
 import { HttpClient } from '@actions/http-client';
 import { USER_AGENT } from './version.js';
+import { toPlainText } from './utils.js';
 import {
   EventRequest,
   EventResponse,
@@ -29,8 +30,8 @@ function extractErrorMessage(body: string): string {
     const msg = parsed['error'] ?? parsed['message'] ?? parsed['title'] ?? parsed['detail'];
     if (typeof msg === 'string' && msg.trim()) return msg.trim();
   } catch {
-    // not JSON — strip HTML tags and collapse whitespace
-    return trimmed.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    // not JSON — reduce an HTML or text body to plain text
+    return toPlainText(trimmed).slice(0, 400);
   }
   return trimmed.slice(0, 400);
 }
