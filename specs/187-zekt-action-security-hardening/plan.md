@@ -1306,7 +1306,17 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   - `CIIBestPractices` needs an OpenSSF badge application (owner);
   - `Fuzzing` is not planned.
 
-**Integration test against Zekt** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
+**Integration test against Zekt, second run: passed (2026-12-04).** The owner enabled `zekt-dev-org/zekt-action` in Zekt; then `test-integration.yml` passed for the first time in 54 runs.
+- **The run:** `47355724859`, on `main` at `49bc9ca` (3.4.0), 14:36:23–14:36:36Z.
+- **All steps passed:**
+  - three `POST /api/events/receive` calls (`integration-test`, `minimal-test`, `complex-test`), each answered success. The first returned `event-id` `47355724859-default`;
+  - an invalid-JSON payload refused locally by name.
+- **Open with Core:**
+  - Core reads production for that window to settle A5.1 on events/receive: a 200 from 3.4.0, with all body fields consistent with the token.
+  - Whether the three calls, which share the correlation id `47355724859-default`, each created an event or the later two were de-duplicated (first write wins).
+- **Still not exercised:** `shield/keys`. The test does not use Shield.
+
+**Integration test against Zekt, first run** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
 - The 3.4.0 bundle itself works: it got an OIDC token, sent the event and reported Zekt's answer.
 - **It also partly proves A5.1** (Core confirmed it on 2026-12-04 from the code at `02b6671a` and the production log).
   - `EventReceiverFunction` checks the bearer (401, :128/:137), then the body `repository` against the token claim (403 "Repository mismatch", :204-208), then step-output and Shield checks, and only then looks up the repository row (404 "Repository not enabled in Zekt", :307-308).
@@ -1342,7 +1352,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - **Not yet run on GitHub:**
   - CI for the local branches `p3`, `p4` and `p6`;
   - the release workflow for Phases 3, 4 and 6. It has run for 3.3.8 and 3.4.0.
-- **No successful end-to-end call to Zekt.** The integration test needs an enabled repository to pass (see above).
+- **End-to-end:** events/receive succeeds from 3.4.0 (run `47355724859`). Not yet exercised against Zekt: `shield/keys`, orchestration submit and status.
 
 **Still owed by zekt-action, or by the owner:**
 - **The malformed tags are deleted** (Q2), after the owner confirmed again at the moment it ran (2026-12-04):
