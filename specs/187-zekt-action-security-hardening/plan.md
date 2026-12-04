@@ -1383,7 +1383,10 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   - the local tags `v`, `v.0.1` and `vv1.0.0` (`927fe68`) deleted too.
 
   `git ls-remote` now lists neither public tag. `v3` is untouched at `7f6550d`. Phase 0's acceptance criteria are met.
-- **Repository settings** (§ 6.2 h): secret scanning, and immutable releases after a test (Q8).
+- **Repository settings** (§ 6.2 h): only immutable releases remain, after a test (Q8).
+  - **Secret scanning and push protection are done** (2026-12-04, on the owner's instruction). Both report `enabled`. Push protection now blocks a push that contains a detected secret.
+    - **First check:** 0 open alerts. GitHub's scan of the full history runs in the background, so any later finding appears under Security → Secret scanning.
+    - **Left off:** non-provider patterns, validity checks and Dependabot security updates. None was in § 6.2 h.
   - **Rulesets are done** (2026-12-04, on the owner's instruction). Both are active:
 
     | Ruleset | Applies to | Rules | Bypass |
