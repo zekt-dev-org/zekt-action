@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.7] - 2026-12-04
+
+**SECURITY.md now describes what the action actually does** (spec 187 Phase 1). Nothing in the action's behaviour changes, except two log lines.
+
+### Fixed
+- **SECURITY.md described controls that did not exist.** It named a Husky pre-commit hook, a `redactSensitiveInfo()` function, `src/run.ts`, a `github_token` input and `tests/utils.test.ts`; none of them existed. It is rewritten from the code:
+  - the OIDC authentication model;
+  - what each call sends;
+  - Shield's trust model, including that consumer keys are served by Zekt;
+  - why orchestration step outputs are untrusted input and must reach `run:` through `env:`;
+  - the reporting channel: GitHub private vulnerability reporting and `mailto:hello@zekt.dev`, as published in Zekt's `security.txt`.
+
+  A new test checks that every repository path it names exists.
+- **The Shield key request no longer logs the OIDC token's length and its first 20 characters.** On a failed key request it logs at most 200 characters of Zekt's response body, not the whole body.
+
 ### Changed
 - **Version scheme (spec 187 Phase 0).** Versions are `MAJOR.MINOR.PATCH` with MINOR and PATCH 0–99, never zero-padded: `3.10.0`, not `3.10.00`.
   - `release.yml` releases only tags of that shape. Its first step refuses any other tag, so a malformed tag such as `v.0.1` can no longer cut a release or force-move a major tag named `v`.

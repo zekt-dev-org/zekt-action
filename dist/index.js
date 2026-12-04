@@ -30848,8 +30848,6 @@ async function getConsumerKeys(apiUrl, oidcToken, repository) {
     core.info(`🔍 Shield Keys Request:`);
     core.info(`  Endpoint: ${endpoint}`);
     core.info(`  Repository: ${repository}`);
-    core.info(`  Token length: ${oidcToken.length} chars`);
-    core.info(`  Token prefix: ${oidcToken.substring(0, 20)}...`);
     core.debug(`Request body: ${JSON.stringify(requestBody)}`);
     // Use post() instead of postJson() to get raw response
     const rawResponse = await client.post(endpoint, JSON.stringify(requestBody), {
@@ -30861,7 +30859,8 @@ async function getConsumerKeys(apiUrl, oidcToken, repository) {
     const responseBody = await rawResponse.readBody();
     core.debug(`Response body: ${responseBody.substring(0, 500)}`);
     if (statusCode < 200 || statusCode >= 300) {
-        core.error(`Error Response Body: ${responseBody}`);
+        // At most 200 characters of the body: enough to diagnose, never a whole page (spec 187, review finding L8).
+        core.error(`Error response (first 200 characters): ${responseBody.trim().substring(0, 200)}`);
         if (statusCode === 401 || statusCode === 403) {
             throw new Error(`Authentication failed (HTTP ${statusCode}). ` +
                 `Ensure the workflow has 'permissions: id-token: write'.`);
@@ -31120,7 +31119,7 @@ exports.USER_AGENT = exports.VERSION = void 0;
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-exports.VERSION = '3.3.6';
+exports.VERSION = '3.3.7';
 exports.USER_AGENT = `zekt-action/${exports.VERSION}`;
 
 
