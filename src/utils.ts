@@ -1,6 +1,7 @@
 import * as core from '@actions/core';
 import * as fs from 'fs';
 import { ActionInputs, OrchestrationStepRef } from './types.js';
+import { DEFAULT_ORCHESTRATION_API_URL, DEFAULT_ZEKT_API_URL, validateApiUrl } from './hosts.js';
 
 /** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
 export const OIDC_AUDIENCE = 'api://zekt';
@@ -11,12 +12,14 @@ export const OIDC_AUDIENCE = 'api://zekt';
 export function getActionInputs(): ActionInputs {
   const eventType = core.getInput('event-type', { required: false }) || '';
   const payload = core.getInput('payload', { required: false }) || '{}';
-  const zektApiUrl =
-    core.getInput('zekt-api-url', { required: false }) ||
-    'https://fxdevzektapp.azurewebsites.net';
-  const orchestrationApiUrl =
-    core.getInput('orchestration-api-url', { required: false }) ||
-    'https://www.zekt.dev';
+  const zektApiUrl = validateApiUrl(
+    'zekt-api-url',
+    core.getInput('zekt-api-url', { required: false }) || DEFAULT_ZEKT_API_URL
+  );
+  const orchestrationApiUrl = validateApiUrl(
+    'orchestration-api-url',
+    core.getInput('orchestration-api-url', { required: false }) || DEFAULT_ORCHESTRATION_API_URL
+  );
   const shieldInput = core.getInput('shield', { required: false });
   const orchestrateInput = core.getInput('orchestrate', { required: false });
   const executionMode = core.getInput('execution_mode', { required: false }) || 'sequential';

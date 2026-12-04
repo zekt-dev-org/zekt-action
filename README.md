@@ -57,7 +57,20 @@ jobs:
 | `execution_mode` | No | `sequential` | Execution strategy; only evaluated when `orchestrate: true` |
 | `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.5 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
 | `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.3+) |
-| `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL (for testing/staging) |
+| `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL for events and Shield keys (for testing/staging). The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
+| `orchestration-api-url` | No | `https://www.zekt.dev` | Zekt API URL for the orchestration endpoints. The same rules apply |
+
+### API URL rules
+
+Both URL inputs receive the run's OIDC token, so from v3.5.0 the action checks them before anything is sent:
+
+- **`https://` only.** `http://` is accepted only for `localhost`, `127.0.0.1` and `[::1]`, for a backend run
+  locally. Any other `http://` URL fails the step, because the token would cross the network in clear text.
+- **No credentials, query string or fragment** (`https://user:pass@…`, `?…`, `#…`).
+- **A trailing `/` is dropped.**
+- **Hosts.** Zekt's hosts are `www.zekt.dev`, `api.zekt.dev`, `fxdevzektapp.azurewebsites.net` and their staging
+  counterparts (`staging.zekt.dev`, `api.staging.zekt.dev`, `fxstagzektapp.azurewebsites.net`). Any other host works,
+  but the step logs a warning naming it.
 
 ## Outputs
 

@@ -17,7 +17,10 @@ inputs:
     required: false
     default: '{}'
   zekt-api-url:
-    description: 'Zekt API URL (optional - defaults to production)'
+    description: >
+      Zekt API URL for events and Shield keys (optional; defaults to production). The run's OIDC
+      token is sent to it. Must be https:// (http:// only for localhost, 127.0.0.1 and [::1]), with no
+      credentials, query or fragment; a host that is not Zekt's runs with a warning (v3.5.0+).
     required: false
     default: 'https://fxdevzektapp.azurewebsites.net'
   shield:
@@ -30,7 +33,9 @@ inputs:
     required: false
     default: 'false'
   orchestration-api-url:
-    description: 'Zekt API URL for orchestration endpoints (defaults to https://www.zekt.dev)'
+    description: >
+      Zekt API URL for orchestration endpoints (defaults to https://www.zekt.dev). The run's OIDC
+      token is sent to it. The same rules as zekt-api-url apply (v3.5.0+).
     required: false
     default: 'https://www.zekt.dev'
   orchestrate:

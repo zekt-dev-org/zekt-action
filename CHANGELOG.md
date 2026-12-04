@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-04
+
+**The API URL inputs can no longer send the OIDC token somewhere unsafe without anyone noticing** (spec 187 Phase 3). The defaults are unchanged.
+
+### Security
+- **`zekt-api-url` and `orchestration-api-url` are checked before anything is sent.**
+  - **Plain `http://` now fails the step,** except to `localhost`, `127.0.0.1` and `[::1]`. This is the one deliberate refusal of something that may have worked before: Zekt answers `http://` with a redirect to `https://`, but only after the bearer token has crossed the network in clear text. Use `https://`.
+  - **Also refused:** a URL with credentials, a query string or a fragment.
+  - **A trailing `/` is dropped.**
+  - **A host that is not one of Zekt's runs, with a warning** that names the host and says the token is sent there. Zekt's hosts are `www.zekt.dev`, `api.zekt.dev`, `fxdevzektapp.azurewebsites.net` and their staging counterparts.
+
+### Changed
+- **The known hosts and the defaults are pinned to Zekt Core's contract fixture.** `__tests__/fixtures/zekt-action-endpoints.json` is a byte-for-byte copy of Core's. Tests check that `src/hosts.ts`, `src/utils.ts` and `action.yml` agree with its `knownHosts` and with the `releases` entry covering this version.
+
 ## [3.4.0] - 2026-12-04
 
 **No vulnerable dependency ships in the bundle any more** (spec 187 Phase 5). The action is built as an ES module on the current `@actions/*` majors. Inputs, outputs, logs and the requests Zekt receives are unchanged.
