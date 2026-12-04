@@ -1328,7 +1328,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | #8 | `eslint` 10 | Merged, `e797df9` |
 | #9 | `@eslint/js` 10 | Its new recommended rule `preserve-caught-error` flagged five rethrows that dropped the original error. Each now passes `{ cause }`, with unchanged messages (`main.ts`, `orchestrate.ts` ×2, `shield.ts` ×2). `main` merged in and the lockfile regenerated (`c952288`). Merged, `0b7bd45` |
 | #7 | `@vercel/ncc` 0.45, Prettier 3.10 | The drift check rightly failed: `ncc` 0.45 emits a different bundle. `dist/` rebuilt from an LF checkout; still ESM; smoke-run on Node 24 (`4307400`). Merged, `bf0219a` |
-| #11 | TypeScript 7 | **Not merged.** `npm ci` fails: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0` only. Left open and now conflicting. Needs a Dependabot ignore rule for TypeScript majors until `typescript-eslint` supports 7, or closing. |
+| #11 | TypeScript 7 | **Not merged.** `npm ci` fails: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0` only. On the owner's instruction, #13 (merged as `9282658`) adds a Dependabot ignore rule for `typescript` `>=6.1.0` until `typescript-eslint` supports newer versions. Dependabot then closed #11 itself, and opened #14 for TypeScript 6.0.3, which the rule still allows. #14 is not reviewed yet. |
 
 `main` at `bf0219a` passes Validate. These changes ship in the next release (3.5.0). They are developer tooling plus `cause` on rethrown errors; nothing a caller sees changes.
 
