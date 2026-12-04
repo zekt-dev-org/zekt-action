@@ -1208,6 +1208,56 @@ The owner asked for few pushes, to save runner minutes. So "committed" here does
 
 ---
 
+## 15. zekt-action progress
+
+This section is zekt-action's; § 14 is Core's.
+
+**Where the work is.** Built on 2026-12-04 in the worktree `C:\Develop\zekt-action-187`, cut from `origin/main` (`4125305`). It is one linear history on `sec/187-impl`, and each phase has a branch marking its last commit.
+
+**Nothing is pushed, merged or tagged yet;** each of those is the owner's call. The branches stack, so each one contains the phases before it and they merge in release order.
+
+**Release order changed.** Phase 5 does not depend on Core, but Phases 3 and 4 do. So Phase 5 moved ahead of them, and the release numbers moved with it:
+- Phase 5: 3.6.0 → **3.4.0**
+- Phase 3: 3.4.0 → **3.5.0**
+- Phase 4: 3.5.0 → **3.6.0**
+
+Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` correct. Core was told.
+
+| Phase | Release | Branch (last commit) | What landed | Merge |
+|---|---|---|---|---|
+| 0 | — | `sec/187-p0` (`a00162e`) | Version pattern in tests, `release.yml` (trigger + first-step check) and `create-release.ps1` (refuses MINOR/PATCH > 99); `src/version.ts` as the single source of `USER_AGENT`; test that CHANGELOG's first heading equals `package.json` | now |
+| 1 | 3.3.7 | `sec/187-p1` (`b571ee6`) | SECURITY.md rewritten from the code with the A1.1 wording and the owner's contact (Q7), guarded by `__tests__/security-md.test.ts`. **Also review finding L8**, moved here from 7a so SECURITY.md's logging section is true when it ships: no token length or prefix in the log, and an error body capped at 200 characters | now |
+| 2 | 3.3.8 | `sec/187-p2` (`d0a77fc`) | `permissions: {}` everywhere; every action pinned to a full SHA; Dependabot; CI runs lint, test, build, the drift check and a non-blocking audit; `release.yml` refuses a tag that is off `main` or differs from `package.json`, rebuilds, checks `dist/` and attests provenance; CodeQL, Scorecard, CODEOWNERS, `.gitattributes`; `delete-workflow-entries.ps1` retired (Q9). **Also 8.2 a**, docs only, so it ships now: the README examples pass values through `env:`, guarded by `__tests__/no-expression-in-run.test.ts` | now |
+| 5 | **3.4.0** | `sec/187-p5` (`b9c43bb`) | `@actions/github` dropped for `src/context.ts` (A5.1, pinned by `__tests__/context.test.ts`); ESM on `@actions/core` 3.0.1 and `@actions/http-client` 4.0.1; Jest → Vitest 5 (same tests and thresholds); ESLint 9; `npm audit` 0 for production and dev; the CI audit is required | now |
+| 3 | **3.5.0** | `sec/187-p3` (`e0fc727`) | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | after Core is on production |
+| 4 | **3.6.0** | `sec/187-p4` (`e302d84`) | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | after Core is on production **and** zekt-docs has the `env:` change (A4.4) |
+| 6 | 3.7.0 | `sec/187-p6` (`51d4ad7`) | `zekt-api-url` defaults to `https://api.zekt.dev` | after Core is on production with Stage 4e green on both hosts |
+| 7 | — | — | Not started: Core's Shield side comes first | — |
+
+**Where the build differs from the plan text above:**
+- **Known hosts.** § 7.2 item 7 says the list is "read from" the fixture. A test fixture is not in the bundle, so the list lives in `src/hosts.ts`, and a test requires it to equal the fixture's `knownHosts`. There is still one source of truth, enforced by the test.
+- **Bundle size.** § 9.2 expected dropping `@actions/github` to roughly halve `dist/index.js`. In practice:
+  - 1.18 MB → 1.02 MB after dropping `@actions/github`;
+  - 1.09 MB on undici 6, which is larger than undici 5.
+- **Declaration files.** `dist/*.d.ts` and `dist/*.d.ts.map` are no longer emitted. Their maps held the absolute local path of the machine that built them, so CI's drift check could never pass. The action never loads them.
+- **Test runner.** Vitest 5, not Vitest 3, so dev dependencies audit clean too. One mock needed a constructible function.
+
+**Verified locally on the final commit:**
+- 222 tests pass (coverage 87% lines), lint has 0 errors, `npm audit` reports 0 vulnerabilities.
+- `dist/` was rebuilt at every phase.
+- A smoke run of `dist/index.js` on Node 24 refuses `http://evil.example` by name, and otherwise fails only for lack of an OIDC environment.
+
+**Not verified:**
+- **Nothing has run on GitHub's runners yet:** CI, the release workflow, CodeQL, Scorecard, attestations. That includes whether a Linux build of `dist/index.js.map` matches the Windows build byte for byte; the first CI run decides it.
+- **No end-to-end call to Zekt** has been made with the new bundle.
+
+**Still owed by zekt-action, or by the owner:**
+- **Deleting the malformed tags** `v`, `v.0.1` (public, with releases) and `vv1.0.0` (local) (Q2). Waits for the owner's confirmation at the moment it runs.
+- **Repository settings** (§ 6.2 h): rulesets, private vulnerability reporting, secret scanning, and immutable releases after a test (Q8).
+- **Core:** when zekt-action's fixture copy reaches `main`, change `zekt-action-endpoints.json` in `tests/contract-fixture-copies.test.mjs` from `copy: null` to `"__tests__/fixtures/zekt-action-endpoints.json"`.
+
+---
+
 ## Appendix A — Low findings from the review, and where they go
 
 | # | Finding | Disposition |
