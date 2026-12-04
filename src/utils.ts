@@ -110,3 +110,21 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+/**
+ * A response body reduced to plain text for a log line or an error message (CodeQL
+ * js/incomplete-multi-character-sanitization):
+ * - tags are stripped repeatedly until none is left, so a nested tag such as `<scr<script>ipt>` cannot leave
+ *   `<script>` behind after one pass;
+ * - any `<` or `>` still there (a broken tag) is dropped;
+ * - whitespace is collapsed.
+ */
+export function toPlainText(body: string): string {
+  let text = body;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+}
