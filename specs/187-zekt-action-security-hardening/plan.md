@@ -1198,7 +1198,13 @@ The owner asked for few pushes, to save runner minutes. So "committed" here does
 | A6.2 | `releases`: `3.0.4` names `fxdevzektapp.azurewebsites.net` (checked exactly as before), and `3.7.0` names `api.zekt.dev` (checked against prod `functionAppCustomHostname`). **For the action's test:** compare its defaults with the entry that covers its own version (the highest `from` ≤ `package.json` version), not the last entry, or Phase 3's copy fails until 3.7.0 | `11ff391a` | committed |
 | A6.3 | Deploy **Stage 4e**, before Stage 4d, so a failing staging run is never recorded and cannot be promoted. It posts each `zekt-api-url` call, with no token, to the Function App's machine hostname and its custom hostname, and passes only on Core's 401 `application/json` with `{ error }`; EasyAuth's 401 is HTML. `tests/zekt-action-live-routes.test.mjs` keeps its paths equal to the fixture's. **Read live on 2026-12-04:** all eight pairs (two environments, two hosts, two paths) answer Core's 401 JSON. The same script fails on a gated path. Gate condition: green on a production deploy | `22c9e3b9` | committed; runs at the next deploy |
 | A6.5 | No code needed: `AppRequests.Url` carries the host (read 2026-12-04: 30 days, 508 `EventReceiver` 200s, all on `fxdevzektapp`). The KQL is a Core pending check, triggered by the 3.7.0 release | `8222325a` | committed |
-| A6.7 | Waiting on the owner: how to alert (it costs money or adds a timer function). Gates Phase 6 only | — | owner decision |
+| A6.7 | Owner chose "Availability test". Production's monitoring module gets an App Insights standard availability test on `https://<functionAppCustomHostname>/api/health`: every 15 minutes from one location; it fails on a non-200 or on a certificate with fewer than 14 days left. A metric alert pushes through the existing action group. About $1.70 a month; staging has no alerts. `functionAppCustomHostname` is now a template key. Bicep compiles; `tests/zekt-action-live-routes.test.mjs` pins the wiring | `02b6671a` | committed; created by the next production deploy |
+
+**Where this stands (2026-12-04).** Core's side of Phases 1–6 is built and committed on zektMainWeb's local `main`, `61de5a49` … `02b6671a`, **not pushed**. Full suites green: node 1,246; .NET 8,439. Every mutation tagged on the touched properties went red: KP-ACTION-12 (5), KP-ORCH-02 (5), KP-ORCH-06 (2).
+
+**Still owed by Core:**
+- **The count of stored step ids (A4.2).** A pending check; it decides whether the full charset is ever enforced.
+- **R3's gate.** The owner pushes `main`, deploys staging, promotes, and deploys production; Stage 4e runs on each deploy. Until that production deploy, no phase that depends on Core may merge to zekt-action's `main`.
 
 ---
 
