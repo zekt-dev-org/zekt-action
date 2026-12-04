@@ -21,3 +21,8 @@ updates:
       development:
         dependency-type: development
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 8 accepts TypeScript >=4.8.4 <6.1.0, so a newer TypeScript breaks `npm ci` (#11, TypeScript 7).
+      # Remove this once typescript-eslint supports it. 6.0.x is still offered.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
