@@ -68,6 +68,10 @@ No response times are promised yet.
 | `POST /api/orchestration/submit` (only with `orchestrate: true`) | `orchestration-api-url` | the run id, execution mode and the orchestration plan |
 | `GET /api/orchestration/{id}/status` (only with `wait: true`) | `orchestration-api-url` | the execution id |
 
+**One event per workflow run.** Zekt stores the first event a run sends and delivers it once the run completes. A
+later send in the same run is answered with success but not stored or delivered; it returns the first send's
+`event-id`. So a payload sent after the first in a run never reaches consumers.
+
 Every call also carries the user agent `zekt-action/<version>` (`src/version.ts`). Every call except the Shield key
 request also carries the `X-GitHub-Repository` header. On the orchestration calls, Zekt requires it to equal the
 token's repository.
