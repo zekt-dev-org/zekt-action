@@ -1383,7 +1383,18 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   - the local tags `v`, `v.0.1` and `vv1.0.0` (`927fe68`) deleted too.
 
   `git ls-remote` now lists neither public tag. `v3` is untouched at `7f6550d`. Phase 0's acceptance criteria are met.
-- **Repository settings** (§ 6.2 h): rulesets, secret scanning, and immutable releases after a test (Q8).
+- **Repository settings** (§ 6.2 h): secret scanning, and immutable releases after a test (Q8).
+  - **Rulesets are done** (2026-12-04, on the owner's instruction). Both are active:
+
+    | Ruleset | Applies to | Rules | Bypass |
+    |---|---|---|---|
+    | `28757222`, "main: pull requests and passing checks" | the default branch | no deletion, no force-push, changes only through a pull request (0 approvals, because a single maintainer cannot approve their own PRs), `validate` and `analyze` from GitHub Actions (app 15368) must pass | **none**, admins included |
+    | `28757258`, "release tags vX.Y.Z: only admins" | `refs/tags/v*`, **excluding `v?` and `v??`** | no creation, update, deletion or force-move | the admin role |
+
+    **Deviation from § 6.2 h.** GitHub refuses the GitHub Actions app as a bypass actor on a repository ruleset ("must be part of the ruleset source or owner organization"). So the release workflow cannot be given a bypass. Instead, the moving major tags (`v1`, `v2`, `v3` …) are excluded, so `release.yml` can still force-move `v3`. The cost: anyone with write access could move a major tag; today, only admins have it.
+
+    **The rules aren't tested live yet.** That would mean a deliberate push to `main`, which would land if a rule were wrong. The first real tests come at the next PR merge and the next release, which moves `v3`. An organization-level ruleset could restore the GitHub Actions bypass if the owner wants it.
+  - **Scorecard:** `BranchProtection` and `CodeReview` should improve on its next run. With 0 required approvals, `CodeReview` may not reach full marks.
   - **Private vulnerability reporting is done.** It was switched on 2026-12-04 on the owner's instruction (`{"enabled": true}`). zekt-docs found it off: SECURITY.md, released in 3.3.7, already named it as a channel.
 - **Core:** when zekt-action's fixture copy reaches `main`, change `zekt-action-endpoints.json` in `tests/contract-fixture-copies.test.mjs` from `copy: null` to `"__tests__/fixtures/zekt-action-endpoints.json"`.
 
