@@ -64,7 +64,7 @@ export async function getConsumerKeys(
   try {
     response = JSON.parse(responseBody);
   } catch (error: any) {
-    throw new Error(`Invalid JSON response from Shield API: ${error.message}`);
+    throw new Error(`Invalid JSON response from Shield API: ${error.message}`, { cause: error });
   }
 
   if (!response.keys) {
@@ -121,7 +121,7 @@ export async function encryptPayload(
       recipients[consumerId] = wrapped.toString('base64');
       core.info(`   ✅ Wrapped AES key for consumer: ${consumerId}`);
     } catch (error: any) {
-      throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`);
+      throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`, { cause: error });
     }
   }
 

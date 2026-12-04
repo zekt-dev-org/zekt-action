@@ -60,7 +60,7 @@ export async function run(): Promise<void> {
       payloadObject = JSON.parse(inputs.payload);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      throw new Error(`Invalid JSON payload: ${errorMessage}`);
+      throw new Error(`Invalid JSON payload: ${errorMessage}`, { cause: error });
     }
 
     // 4. Shield encryption (if enabled)
