@@ -785,7 +785,7 @@ permanent.
      { "from": "3.7.0", "hosts": { "zekt-api-url": "https://api.zekt.dev",                  "orchestration-api-url": "https://www.zekt.dev" } }
    ]
    ```
-   The action's test checks that the defaults in `action.yml` and `src/utils.ts` equal the **last** entry. The copy
+   The action's test checks that the defaults in `action.yml` and `src/utils.ts` equal the entry that covers the action's own version: the one with the highest `from` ≤ `package.json`'s version. The 3.7.0 entry exists before 3.7.0 ships, because Core keeps a host live first, so comparing with the last entry would fail Phase 3's copy. The copy
    stays byte-identical.
 6. README input table, `SECURITY.md` and the CHANGELOG all name the new default and how to keep the old host.
 
@@ -864,7 +864,7 @@ permanent.
 - 3.7.0 defaults to `https://api.zekt.dev`.
 - The integration test passes against it.
 - Core's smoke check passes on both environments and both hosts.
-- The `releases` fixture is byte-identical in both repositories, and the action's defaults equal its last entry.
+- The `releases` fixture is byte-identical in both repositories, and the action's defaults equal the entry covering its own version.
 - KP-ACTION-12 is amended (A6.1, A6.4).
 - The certificate alert exists (A6.7).
 
