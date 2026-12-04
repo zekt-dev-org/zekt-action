@@ -47,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - the `*.d.ts` declaration files and their maps. The maps embedded the absolute path of the machine that built them, so CI's drift check could never pass. `tsconfig.json` no longer emits declarations.
 
 ### Changed
-- `.gitattributes` keeps `dist/` LF on every checkout, so the drift check compares like with like.
+- **`.gitattributes` keeps every checkout LF, on every OS** (`* text=auto eol=lf`). `ncc` embeds the source text in `dist/index.js.map`, so a CRLF checkout on Windows built a different map than CI on Linux, and the drift check failed on line endings alone.
 
 ## [3.3.7] - 2026-12-04
 

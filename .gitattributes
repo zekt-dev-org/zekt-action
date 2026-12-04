@@ -1,2 +1,8 @@
-# ncc writes LF; keep dist/ LF on every checkout so the CI drift check compares like with like (spec 187 Phase 2).
-dist/** text eol=lf
+# LF in every checkout, on every OS (spec 187 Phase 2). ncc embeds the source text in dist/index.js.map, so a CRLF
+# checkout on Windows builds a different map than CI on Linux, and the drift check fails on nothing but line endings.
+* text=auto eol=lf
+
+# Binary files git must never convert.
+*.png binary
+*.jpg binary
+*.ico binary
