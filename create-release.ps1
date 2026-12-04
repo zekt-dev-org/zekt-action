@@ -7,9 +7,11 @@ param(
     [string]$BumpType = 'patch'
 )
 
-# Get the latest tag (filter out malformed tags like vv1.0.0)
+# The version scheme (spec 187 § 3): vMAJOR.MINOR.PATCH, MINOR and PATCH 0-99, no leading zeros.
+# --sort=-v:refname compares numerically, so v3.10.0 sorts above v3.9.0. Malformed tags (v, v.0.1, vv1.0.0) are skipped.
+$versionPattern = '^v[1-9][0-9]*\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$'
 $allTags = git tag --sort=-v:refname
-$latestTag = $allTags | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+$latestTag = $allTags | Where-Object { $_ -match $versionPattern } | Select-Object -First 1
 
 if (-not $latestTag) {
     Write-Host "No tags found. Creating v2.0.1..."
@@ -40,7 +42,21 @@ if (-not $latestTag) {
         }
     }
     
+    if ($patch -gt 99) {
+        Write-Host "PATCH would reach $patch; the scheme stops at 99. Release the next minor instead: .\create-release.ps1 minor" -ForegroundColor Red
+        exit 1
+    }
+    if ($minor -gt 99) {
+        Write-Host "MINOR would reach $minor; the scheme stops at 99. Release the next major instead: .\create-release.ps1 major" -ForegroundColor Red
+        exit 1
+    }
+
     $newVersion = "v$major.$minor.$patch"
+}
+
+if ($newVersion -notmatch $versionPattern) {
+    Write-Host "$newVersion does not match the version scheme ($versionPattern)." -ForegroundColor Red
+    exit 1
 }
 
 Write-Host "Creating new version: $newVersion" -ForegroundColor Green

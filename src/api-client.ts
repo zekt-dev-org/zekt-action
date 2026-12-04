@@ -1,4 +1,5 @@
 import { HttpClient } from '@actions/http-client';
+import { USER_AGENT } from './version';
 import {
   EventRequest,
   EventResponse,
@@ -8,7 +9,7 @@ import {
 } from './types';
 
 function makeClient(): HttpClient {
-  return new HttpClient('zekt-action/3.3.6');
+  return new HttpClient(USER_AGENT);
 }
 
 function authHeaders(oidcToken: string, repository: string): Record<string, string> {
