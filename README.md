@@ -120,11 +120,14 @@ jobs:
     payload: '{"version": "3.0.0"}'
 
 - name: Show Results
+  # Outputs reach the script through env:, never through ${{ }} inside run: (see SECURITY.md).
+  # consumers-notified is deprecated and removed in the next major version: it is always 0.
+  env:
+    EVENT_ID: ${{ steps.zekt.outputs.event-id }}
+    STATUS: ${{ steps.zekt.outputs.status }}
   run: |
-    echo "Event ID: ${{ steps.zekt.outputs.event-id }}"
-    echo "Status: ${{ steps.zekt.outputs.status }}"
-    # consumers-notified is deprecated and removed in the next major version: it is always 0.
-    echo "Consumers: ${{ steps.zekt.outputs.consumers-notified }}"
+    echo "Event ID: $EVENT_ID"
+    echo "Status: $STATUS"
 ```
 
 ### With Shield Encryption
@@ -305,7 +308,9 @@ jobs:
             }
 
       - name: Log execution ID
-        run: echo "Execution started: ${{ steps.orch.outputs.execution_id }}"
+        env:
+          EXECUTION_ID: ${{ steps.orch.outputs.execution_id }}
+        run: echo "Execution started: $EXECUTION_ID"
 ```
 
 #### Wait for Completion
@@ -337,11 +342,17 @@ jobs:
               ]
             }
 
+      # Step outputs come from the service's repository, often another account: untrusted input.
+      # Pass them through env: and quote them; never put ${{ }} for them inside run: (see SECURITY.md).
       - name: Use step outputs
+        env:
+          STATUS: ${{ steps.orch.outputs.execution_status }}
+          SUBSCRIPTION_ID: ${{ steps.orch.outputs.step_create-sub_outputs_subscription_id }}
+          RESOURCE_GROUP: ${{ steps.orch.outputs.step_create-rg_outputs_resource_group_name }}
         run: |
-          echo "Status:          ${{ steps.orch.outputs.execution_status }}"
-          echo "Subscription ID: ${{ steps.orch.outputs.step_create-sub_outputs_subscription_id }}"
-          echo "Resource group:  ${{ steps.orch.outputs.step_create-rg_outputs_resource_group_name }}"
+          echo "Status:          $STATUS"
+          echo "Subscription ID: $SUBSCRIPTION_ID"
+          echo "Resource group:  $RESOURCE_GROUP"
 ```
 
 #### How long `wait: true` waits
@@ -578,11 +589,15 @@ jobs:
       contents: read
 
     steps:
+      # client_payload is written by whoever requested the step: untrusted input. It reaches the script through
+      # env: (never ${{ }} inside run:), and a value with a newline is refused so it cannot add outputs of its own.
       - name: Extract inputs
         id: input
+        env:
+          BILLING_ACCOUNT: ${{ github.event.client_payload.input.billing_account }}
         run: |
-          echo "billing_account=${{ github.event.client_payload.input.billing_account }}" \
-            >> "$GITHUB_OUTPUT"
+          case "$BILLING_ACCOUNT" in *$'\n'*) echo "::error::billing_account contains a newline"; exit 1;; esac
+          echo "billing_account=$BILLING_ACCOUNT" >> "$GITHUB_OUTPUT"
 
       - name: Create Azure subscription
         id: work
@@ -621,16 +636,14 @@ If the provider workflow also needs to handle a direct (non-orchestrated) `repos
 ```yaml
       - name: Extract inputs (dual-mode)
         id: input
+        env:
+          # Called via Zekt orchestration: input is under client_payload.input.
+          # Called directly: input is at the root of client_payload.
+          # The expression picks the value; the script only ever sees it as data.
+          BILLING_ACCOUNT: ${{ github.event.client_payload._zekt && github.event.client_payload.input.billing_account || github.event.client_payload.billing_account }}
         run: |
-          if [ '${{ toJson(github.event.client_payload._zekt) }}' != 'null' ]; then
-            # Called via Zekt orchestration — input is under client_payload.input
-            echo "billing_account=${{ github.event.client_payload.input.billing_account }}" \
-              >> "$GITHUB_OUTPUT"
-          else
-            # Called directly — input is at the root of client_payload
-            echo "billing_account=${{ github.event.client_payload.billing_account }}" \
-              >> "$GITHUB_OUTPUT"
-          fi
+          case "$BILLING_ACCOUNT" in *$'\n'*) echo "::error::billing_account contains a newline"; exit 1;; esac
+          echo "billing_account=$BILLING_ACCOUNT" >> "$GITHUB_OUTPUT"
 ```
 
 The `zekt-action` report step at the end is identical in both cases — it silently skips `orchestration_step_ref` when there is no `_zekt` context present.
@@ -677,6 +690,10 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 - 🔐 **No secrets to manage** — Authentication is automatic via OIDC
 - ✅ **Token masking** — OIDC tokens are masked in logs
 - 🔒 **Repository verification** — Backend validates token claims match the repository
+- 🧾 **Verifiable releases (3.3.8+)** — every release carries a build-provenance attestation. Verify it in a checkout of the tag with `gh attestation verify dist/index.js --repo zekt-dev-org/zekt-action`
+- ⚠️ **Step outputs are untrusted input** — pass them to scripts through `env:`, never `${{ }}` inside `run:`
+
+See [SECURITY.md](SECURITY.md) for the full model and how to report a vulnerability.
 
 ## Migrating from Previous Versions
 

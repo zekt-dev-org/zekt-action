@@ -1,0 +1,7 @@
+# Changes to what every @v3 caller runs, and to how it is built and released, need the owner's review (spec 187 Phase 2).
+/dist/           @larswurm
+/action.yml      @larswurm
+/.github/        @larswurm
+/src/shield.ts   @larswurm
+/package.json    @larswurm
+/package-lock.json @larswurm

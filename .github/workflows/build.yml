@@ -6,57 +6,57 @@ on:
   pull_request:
     branches: [ main ]
 
+# Least privilege: nothing at workflow level; each job asks for what it needs (spec 187 Phase 2).
+permissions: {}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
-    
+    permissions:
+      contents: read
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
-      
-      - name: Validate action.yml syntax
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Validate action.yml
         run: |
-          echo "Validating action.yml..."
-          # Check if file exists and is valid YAML
-          if ! python3 -c "import yaml; yaml.safe_load(open('action.yml'))"; then
-            echo "Error: action.yml is not valid YAML"
-            exit 1
-          fi
-          echo "✅ action.yml is valid YAML"
-      
-      - name: Check required fields
+          python3 -c "import yaml; yaml.safe_load(open('action.yml'))"
+          grep -qE "^  using: 'node24'$" action.yml || { echo "::error::action.yml must run on node24"; exit 1; }
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: dist/ matches src/
         run: |
-          echo "Checking required fields..."
-          
-          # Check for required top-level fields
-          if ! grep -q "^name:" action.yml; then
-            echo "Error: Missing 'name' field"
+          if ! git diff --exit-code --stat -- dist/; then
+            echo "::error::dist/ is not what src/ builds to. Run 'npm run build' and commit dist/."
             exit 1
           fi
-          
-          if ! grep -q "^runs:" action.yml; then
-            echo "Error: Missing 'runs' field"
+          untracked="$(git ls-files --others --exclude-standard -- dist/)"
+          if [ -n "$untracked" ]; then
+            echo "::error::The build produced files that are not committed: $untracked"
             exit 1
           fi
-          
-          # Check for valid action type (node24, node20, or composite)
-          if grep -qE "using: 'node(20|24)'" action.yml; then
-            echo "✅ Node.js action detected"
-          elif grep -q "using: 'composite'" action.yml; then
-            echo "✅ Composite action detected"
-          else
-            echo "Error: Expected node24, node20, or composite action"
-            exit 1
-          fi
-          
-          echo "✅ All required fields present"
-      
-      - name: Build TypeScript action
-        if: contains(github.event.head_commit.message, 'node') || hashFiles('src/**/*.ts') != ''
-        run: |
-          echo "Building TypeScript action..."
-          if [ -f "package.json" ]; then
-            npm ci
-            npm run build
-            echo "✅ Action built successfully"
-          fi
+
+      # Non-blocking until spec 187 Phase 5 removes today's advisories; then it becomes required.
+      - name: Audit production dependencies
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
