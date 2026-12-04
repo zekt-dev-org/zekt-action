@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 import * as fs from 'fs';
-import { ActionInputs, OrchestrationStepRef } from './types';
+import { ActionInputs, OrchestrationStepRef } from './types.js';
 
 /** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
 export const OIDC_AUDIENCE = 'api://zekt';

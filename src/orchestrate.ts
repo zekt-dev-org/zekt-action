@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import { getRunContext } from './context';
+import { getRunContext } from './context.js';
 import {
   ActionInputs,
   OrchestrationPayload,
@@ -8,10 +8,10 @@ import {
   SubmitOrchestrationResponse,
   OrchestrationStatusResponse,
   OrchestrationStepStatus,
-} from './types';
-import { submitOrchestration, getOrchestrationStatus } from './api-client';
-import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses';
-import { OIDC_AUDIENCE } from './utils';
+} from './types.js';
+import { submitOrchestration, getOrchestrationStatus } from './api-client.js';
+import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses.js';
+import { OIDC_AUDIENCE } from './utils.js';
 
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;

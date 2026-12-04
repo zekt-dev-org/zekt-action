@@ -1,10 +1,11 @@
+import type { Mock } from 'vitest';
 // The `event-id` output is read out of Core's 200 body by name, and JSON.parse is case-sensitive: a rename on either
 // side silently empties the output rather than failing. __tests__/fixtures/events-receive-response.json is a
 // byte-identical copy of zektMainWeb's backend/api/CustomerApi.Tests/Contracts/events-receive-response.json, where a
 // Core test checks the same names against EventReceiverFunction's response. Update both copies together.
 // KP-ACTION-04.
 
-jest.mock('@actions/core', () => {
+vi.mock('@actions/core', () => {
   const outputs: Record<string, string> = {};
   const inputValues: Record<string, string> = {};
   return {
@@ -43,8 +44,8 @@ process.env.GITHUB_SHA = 'deadbeef';
 process.env.GITHUB_REF = 'refs/heads/main';
 process.env.GITHUB_WORKFLOW = 'test-workflow';
 
-jest.mock('../src/api-client', () => ({
-  sendEvent: jest.fn(),
+vi.mock('../src/api-client', () => ({
+  sendEvent: vi.fn(),
 }));
 
 import * as fs from 'fs';
@@ -53,14 +54,14 @@ import * as path from 'path';
 import { run } from '../src/main';
 import { EventResponse } from '../src/types';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const core = require('@actions/core') as {
+import * as coreModule from '@actions/core';
+const core = coreModule as unknown as {
   __outputs: Record<string, string>;
   __inputValues: Record<string, string>;
 };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const apiClient = require('../src/api-client') as {
-  sendEvent: jest.Mock;
+import * as apiClientModule from '../src/api-client';
+const apiClient = apiClientModule as unknown as {
+  sendEvent: Mock;
 };
 
 const fixture = JSON.parse(

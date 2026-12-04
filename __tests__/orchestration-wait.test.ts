@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 // wait: true has two bounds besides the terminal set (KP-ACTION-10): a status the action does not know fails the step
 // by name, and the wait stops after wait-timeout-minutes. Without them the poll ran until GitHub's 6-hour job limit,
 // on the customer's Actions minutes and on metered status calls.
 
-jest.mock('@actions/core', () => {
+vi.mock('@actions/core', () => {
   const infos: string[] = [];
   const errors: string[] = [];
   const outputs: Record<string, string> = {};
@@ -48,13 +49,13 @@ jest.mock('@actions/core', () => {
 process.env.GITHUB_REPOSITORY = 'test-org/test-repo';
 process.env.GITHUB_RUN_ID = '123456789';
 
-jest.mock('../src/api-client', () => ({
-  submitOrchestration: jest.fn(),
-  getOrchestrationStatus: jest.fn(),
+vi.mock('../src/api-client', () => ({
+  submitOrchestration: vi.fn(),
+  getOrchestrationStatus: vi.fn(),
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const core = require('@actions/core') as {
+import * as coreModule from '@actions/core';
+const core = coreModule as unknown as {
   __infos: string[];
   __errors: string[];
   __outputs: Record<string, string>;
@@ -63,10 +64,10 @@ const core = require('@actions/core') as {
   __tokenRequests: string[];
   getIDToken: (audience: string) => Promise<string>;
 };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const apiClient = require('../src/api-client') as {
-  submitOrchestration: jest.Mock;
-  getOrchestrationStatus: jest.Mock;
+import * as apiClientModule from '../src/api-client';
+const apiClient = apiClientModule as unknown as {
+  submitOrchestration: Mock;
+  getOrchestrationStatus: Mock;
 };
 
 import {
@@ -112,7 +113,7 @@ async function runFor(ms: number, i: ActionInputs): Promise<unknown> {
     () => undefined,
     (err: unknown) => err
   );
-  await jest.advanceTimersByTimeAsync(ms);
+  await vi.advanceTimersByTimeAsync(ms);
   return outcome;
 }
 
@@ -129,8 +130,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('an unknown status', () => {
@@ -150,7 +151,7 @@ describe('an unknown status', () => {
   });
 
   it('fails on an unknown status that follows a known one', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     apiClient.getOrchestrationStatus
       .mockResolvedValueOnce(status('running'))
       .mockResolvedValue(status('archived'));
@@ -168,7 +169,7 @@ describe('an unknown status', () => {
 
 describe('a non-terminal status', () => {
   it('keeps polling until a terminal status arrives', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     apiClient.getOrchestrationStatus
       .mockResolvedValueOnce(status('pending'))
       .mockResolvedValueOnce(status('running'))
@@ -182,7 +183,7 @@ describe('a non-terminal status', () => {
 
 describe('wait-timeout-minutes', () => {
   it('stops waiting after the given minutes and fails the step, naming the last status', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     apiClient.getOrchestrationStatus.mockResolvedValue(status('running'));
     const err = await runFor(60_000, inputs('1'));
     expect(err).toBeInstanceOf(Error);
@@ -197,7 +198,7 @@ describe('wait-timeout-minutes', () => {
   });
 
   it('never sleeps past the deadline when status calls are slow', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     // Each status call takes 10 seconds: answers at 10s, 50s and 70s. The sleep after the 50s answer is cut to the
     // 10 seconds left, so the last poll answers at 70s; a full 30-second sleep would push it to 90s.
     apiClient.getOrchestrationStatus.mockImplementation(
@@ -211,7 +212,7 @@ describe('wait-timeout-minutes', () => {
   it('defaults to a bound below GitHub-hosted runners\' 360-minute job limit', async () => {
     expect(DEFAULT_WAIT_TIMEOUT_MINUTES).toBe(300);
     expect(DEFAULT_WAIT_TIMEOUT_MINUTES).toBeLessThan(360);
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     apiClient.getOrchestrationStatus.mockResolvedValue(status('pending'));
     const err = await runFor(300 * 60_000, inputs());
     expect(String(err)).toMatch(/after 300 minutes/);
@@ -271,7 +272,7 @@ describe('the OIDC token during a long wait', () => {
   });
 
   it('mints a fresh token once the wait outlives it, and polls on without interruption', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     // Terminal on the 10th poll, which falls at t=270s — past the 4-minute bound, so the 9th poll re-mints.
     apiClient.getOrchestrationStatus.mockImplementation(async () =>
       apiClient.getOrchestrationStatus.mock.calls.length >= 10 ? status('completed') : status('running')
@@ -319,9 +320,9 @@ describe('the OIDC token during a long wait', () => {
   });
 
   it('says why the run failed when no token can be minted at all', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     apiClient.getOrchestrationStatus.mockResolvedValue(status('running'));
-    jest.spyOn(core, 'getIDToken').mockRejectedValue(new Error('ACTIONS_ID_TOKEN_REQUEST_URL is not set'));
+    vi.spyOn(core, 'getIDToken').mockRejectedValue(new Error('ACTIONS_ID_TOKEN_REQUEST_URL is not set'));
 
     const err = await runFor(300_000, inputs('10'));
 

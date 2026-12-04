@@ -1,5 +1,6 @@
+import type { Mock } from 'vitest';
 // Mock @actions/core — capture warnings, silence everything else, feed action inputs.
-jest.mock('@actions/core', () => {
+vi.mock('@actions/core', () => {
   const warnings: string[] = [];
   const errors: string[] = [];
   const outputs: Record<string, string> = {};
@@ -30,21 +31,21 @@ process.env.GITHUB_REPOSITORY = 'test-org/test-repo';
 process.env.GITHUB_RUN_ID = '123456789';
 
 // Mock api-client — spy on the submit call and control the response.
-jest.mock('../src/api-client', () => ({
-  submitOrchestration: jest.fn(),
-  getOrchestrationStatus: jest.fn(),
+vi.mock('../src/api-client', () => ({
+  submitOrchestration: vi.fn(),
+  getOrchestrationStatus: vi.fn(),
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const core = require('@actions/core') as {
+import * as coreModule from '@actions/core';
+const core = coreModule as unknown as {
   __warnings: string[];
   __errors: string[];
   __outputs: Record<string, string>;
 };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const apiClient = require('../src/api-client') as {
-  submitOrchestration: jest.Mock;
-  getOrchestrationStatus: jest.Mock;
+import * as apiClientModule from '../src/api-client';
+const apiClient = apiClientModule as unknown as {
+  submitOrchestration: Mock;
+  getOrchestrationStatus: Mock;
 };
 
 import { runOrchestration } from '../src/orchestrate';

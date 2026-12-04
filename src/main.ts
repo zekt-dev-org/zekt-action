@@ -1,10 +1,10 @@
 import * as core from '@actions/core';
-import { getRunContext, RunContext } from './context';
-import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE } from './utils';
-import { getConsumerKeys, encryptPayload } from './shield';
-import { sendEvent } from './api-client';
-import { runOrchestration } from './orchestrate';
-import { ActionInputs, EventRequest, ShieldEnvelope, EventResponse } from './types';
+import { getRunContext, RunContext } from './context.js';
+import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE } from './utils.js';
+import { getConsumerKeys, encryptPayload } from './shield.js';
+import { sendEvent } from './api-client.js';
+import { runOrchestration } from './orchestrate.js';
+import { ActionInputs, EventRequest, ShieldEnvelope, EventResponse } from './types.js';
 
 export async function run(): Promise<void> {
   try {
