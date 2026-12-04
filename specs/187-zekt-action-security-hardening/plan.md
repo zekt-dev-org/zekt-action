@@ -1306,6 +1306,15 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 
 **Integration test against Zekt** (`test-integration.yml`, dispatched on `main` at `729d64a`, run `47332107149`): **failed, as every one of its 53 earlier runs did.**
 - The 3.4.0 bundle itself works: it got an OIDC token, sent the event and reported Zekt's answer.
+- **It also partly proves A5.1** (Core confirmed it on 2026-12-04 from the code at `02b6671a` and the production log).
+  - `EventReceiverFunction` checks the bearer (401, :128/:137), then the body `repository` against the token claim (403 "Repository mismatch", :204-208), then step-output and Shield checks, and only then looks up the repository row (404 "Repository not enabled in Zekt", :307-308).
+  - The 12:12:40Z 404 carries that :307 trace. So the 3.4.0 body's `repository` passed the claim comparison.
+  - **Still unproven:**
+    - the other body fields (`workflowRunId`, `triggeredBy`, `commitSha`, `ref`, `workflow`), which nothing checked before the 404;
+    - `shield/keys`, which was not reached;
+    - a 200.
+
+    A real `@v3` run from an enabled repository settles all three. Core reads production again after one.
 - Zekt answered `404 Repository not enabled in Zekt` for `zekt-dev-org/zekt-action`. This repository is not an enabled Zekt repository, so the test cannot pass as written; it was never a regression check.
 - The daily schedule stopped in March 2026, when GitHub disables schedules after 60 days without activity.
 
