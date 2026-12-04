@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import { getRunContext, RunContext } from './context';
 import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE } from './utils';
 import { getConsumerKeys, encryptPayload } from './shield';
 import { sendEvent } from './api-client';
@@ -10,6 +10,7 @@ export async function run(): Promise<void> {
   try {
     // 1. Get inputs
     const inputs = getActionInputs();
+    const run = getRunContext();
     core.info(`Orchestrate: ${inputs.orchestrate}`);
 
     // 2. Get OIDC token (used by both paths)
@@ -72,7 +73,7 @@ export async function run(): Promise<void> {
       const consumerKeys = await getConsumerKeys(
         inputs.zektApiUrl,
         oidcToken,
-        github.context.repo.owner + '/' + github.context.repo.repo
+        run.repository
       );
 
       core.info(`📋 Retrieved ${consumerKeys.length} consumer keys`);
@@ -91,12 +92,12 @@ export async function run(): Promise<void> {
     // 5. Build event request
     const eventRequest: EventRequest = {
       eventType: inputs.eventType || 'orchestration-step-output',
-      repository: github.context.repo.owner + '/' + github.context.repo.repo,
-      workflowRunId: github.context.runId.toString(),
-      triggeredBy: github.context.actor,
-      commitSha: github.context.sha,
-      ref: github.context.ref,
-      workflow: github.context.workflow,
+      repository: run.repository,
+      workflowRunId: run.runId.toString(),
+      triggeredBy: run.actor,
+      commitSha: run.sha,
+      ref: run.ref,
+      workflow: run.workflow,
       payload: finalPayload,
       timestamp: new Date().toISOString(),
       // omit key entirely when null so existing backend ignores the absence
@@ -112,7 +113,7 @@ export async function run(): Promise<void> {
     core.setOutput('consumers-notified', response.consumersNotified || 0);
 
     // 8. Write job summary
-    await writeJobSummary(inputs, response, inputs.shield);
+    await writeJobSummary(inputs, run, response, inputs.shield);
 
     core.info('✅ Event sent successfully');
   } catch (error) {
@@ -124,6 +125,7 @@ export async function run(): Promise<void> {
 
 async function writeJobSummary(
   inputs: ActionInputs,
+  run: RunContext,
   response: EventResponse,
   shieldEnabled: boolean
 ): Promise<void> {
@@ -137,10 +139,10 @@ async function writeJobSummary(
       ['Event Type', inputs.eventType],
       [
         'Repository',
-        github.context.repo.owner + '/' + github.context.repo.repo,
+        run.repository,
       ],
-      ['Workflow', github.context.workflow],
-      ['Run ID', github.context.runId.toString()],
+      ['Workflow', run.workflow],
+      ['Run ID', run.runId.toString()],
       ['Shield', shieldEnabled ? '🛡️ Enabled' : 'Disabled'],
       ['Status', response.success ? '✅ Success' : '❌ Failed'],
       ['Event ID', response.eventId || 'N/A'],

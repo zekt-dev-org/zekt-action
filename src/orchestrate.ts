@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import { getRunContext } from './context';
 import {
   ActionInputs,
   OrchestrationPayload,
@@ -311,7 +311,8 @@ function decorateConditionError(err: unknown, request: SubmitOrchestrationReques
 // ============================================================================
 
 export async function runOrchestration(inputs: ActionInputs, oidcToken: string): Promise<void> {
-  const repository = `${github.context.repo.owner}/${github.context.repo.repo}`;
+  const run = getRunContext();
+  const repository = run.repository;
 
   // 1. Parse payload
   let rawPayload: unknown;
@@ -342,7 +343,7 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
   const effectiveMode = orchestrationPayload.execution_mode ?? inputs.executionMode;
 
   const request: SubmitOrchestrationRequest = {
-    workflow_run_id: github.context.runId,
+    workflow_run_id: run.runId,
     execution_mode: effectiveMode,
     services: orchestrationPayload.services as OrchestrationStep[],
   };

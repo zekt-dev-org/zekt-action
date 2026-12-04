@@ -39,12 +39,9 @@ jest.mock('@actions/core', () => {
   };
 });
 
-jest.mock('@actions/github', () => ({
-  context: {
-    runId: 123456789,
-    repo: { owner: 'test-org', repo: 'test-repo' },
-  },
-}));
+// The run context comes from the runner's variables (src/context.ts), as in a real job.
+process.env.GITHUB_REPOSITORY = 'test-org/test-repo';
+process.env.GITHUB_RUN_ID = '123456789';
 
 jest.mock('../src/api-client', () => ({
   submitOrchestration: jest.fn(),

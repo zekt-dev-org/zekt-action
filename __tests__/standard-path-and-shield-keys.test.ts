@@ -38,16 +38,13 @@ jest.mock('@actions/core', () => {
   };
 });
 
-jest.mock('@actions/github', () => ({
-  context: {
-    runId: 123456789,
-    repo: { owner: 'test-org', repo: 'test-repo' },
-    actor: 'test-actor',
-    sha: 'deadbeef',
-    ref: 'refs/heads/main',
-    workflow: 'test-workflow',
-  },
-}));
+// The run context comes from the runner's variables (src/context.ts), as in a real job.
+process.env.GITHUB_REPOSITORY = 'test-org/test-repo';
+process.env.GITHUB_RUN_ID = '123456789';
+process.env.GITHUB_ACTOR = 'test-actor';
+process.env.GITHUB_SHA = 'deadbeef';
+process.env.GITHUB_REF = 'refs/heads/main';
+process.env.GITHUB_WORKFLOW = 'test-workflow';
 
 jest.mock('@actions/http-client', () => {
   const post = jest.fn();

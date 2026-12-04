@@ -1,6 +1,5 @@
 import * as core from '@actions/core';
 import * as fs from 'fs';
-import { Context } from '@actions/github/lib/context';
 import { ActionInputs, OrchestrationStepRef } from './types';
 
 /** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
@@ -90,30 +89,4 @@ export function readOrchestrationStepRef(): OrchestrationStepRef | null {
     '_zekt.orchestration present but incomplete (executionId and stepId required) — dropping orchestration_step_ref'
   );
   return null;
-}
-
-/**
- * Extract workflow path from GitHub context
- * Example: "owner/repo/.github/workflows/deploy.yml@refs/heads/main"
- * Returns: ".github/workflows/deploy.yml"
- */
-export function extractWorkflowPath(context: Context): string {
-  // Use workflow_ref if available (GitHub Actions context)
-  // @ts-expect-error - workflow_ref exists in runtime context but not in types
-  const workflowRef = context.workflow_ref || '';
-
-  // Format: owner/repo/.github/workflows/file.yml@ref
-  const match = workflowRef.match(/\.github\/workflows\/[^@]+/);
-
-  if (match) {
-    return match[0];
-  }
-
-  // Fallback: use workflow name
-  core.warning(
-    `Could not extract workflow path from workflow_ref: ${workflowRef}. ` +
-      `Using workflow name instead.`
-  );
-
-  return `.github/workflows/${context.workflow}.yml`;
 }
