@@ -5,7 +5,7 @@ import * as path from 'path';
 import { readOrchestrationStepRef } from '../src/utils';
 
 // Silence @actions/core output during tests but capture warnings for assertions.
-jest.mock('@actions/core', () => {
+vi.mock('@actions/core', () => {
   const warnings: string[] = [];
   return {
     __warnings: warnings,
@@ -16,8 +16,8 @@ jest.mock('@actions/core', () => {
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const core = require('@actions/core') as { __warnings: string[] };
+import * as coreModule from '@actions/core';
+const core = coreModule as unknown as { __warnings: string[] };
 
 function writeEventFile(payload: unknown): string {
   const filePath = path.join(

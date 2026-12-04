@@ -1,12 +1,12 @@
 import { HttpClient } from '@actions/http-client';
-import { USER_AGENT } from './version';
+import { USER_AGENT } from './version.js';
 import {
   EventRequest,
   EventResponse,
   SubmitOrchestrationRequest,
   SubmitOrchestrationResponse,
   OrchestrationStatusResponse,
-} from './types';
+} from './types.js';
 
 function makeClient(): HttpClient {
   return new HttpClient(USER_AGENT);

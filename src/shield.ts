@@ -1,13 +1,13 @@
 import * as crypto from 'crypto';
 import * as core from '@actions/core';
 import { HttpClient } from '@actions/http-client';
-import { USER_AGENT } from './version';
+import { USER_AGENT } from './version.js';
 import {
   ConsumerKey,
   ShieldKeysRequest,
   ShieldKeysResponse,
   ShieldEnvelope,
-} from './types';
+} from './types.js';
 
 /**
  * Get consumer public keys from Zekt backend

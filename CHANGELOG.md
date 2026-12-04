@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-04
+
+**No vulnerable dependency ships in the bundle any more** (spec 187 Phase 5). The action is built as an ES module on the current `@actions/*` majors. Inputs, outputs, logs and the requests Zekt receives are unchanged.
+
+### Security
+- **Vulnerable dependencies gone from the bundle.** `undici 5.29.0` and `@fastify/busboy` are no longer bundled: GHSA-x8mw-p69m-v3mx and GHSA-gxm5-99cw-xjw9, two high and two moderate advisories in production dependencies. The action did not reach the vulnerable multipart parsing, but every scanner flagged it.
+  - `npm audit` now reports nothing, for production or development dependencies.
+  - CI's production audit is now a required check.
+
+### Changed
+- **`@actions/github` is gone.** The run context (repository, run id, actor, SHA, ref, workflow) is read from the runner's `GITHUB_*` variables, the same ones `@actions/github` read. The request body Zekt receives is byte-identical. This removes octokit from the bundle.
+- **`@actions/core` 3 and `@actions/http-client` 4** (undici 6). Both are published as ES modules only, so the action is now an ES module too: `"type": "module"`, TypeScript `NodeNext`. `dist/index.js` is an ESM bundle, run by the same `node24` runtime.
+- **Development tooling.**
+  - Tests run on Vitest 5 instead of Jest. The same 162 tests and assertions, with the same 80% coverage thresholds.
+  - ESLint 9 with a flat config and typescript-eslint 8.
+
 ## [3.3.8] - 2026-12-04
 
 **The release pipeline is hardened, and releases are verifiable** (spec 187 Phase 2). Nothing in the action's behaviour changes.

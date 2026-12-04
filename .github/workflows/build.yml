@@ -56,7 +56,6 @@ jobs:
             exit 1
           fi
 
-      # Non-blocking until spec 187 Phase 5 removes today's advisories; then it becomes required.
+      # Required since 3.4.0 (spec 187 Phase 5), which left no production advisory.
       - name: Audit production dependencies
-        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high

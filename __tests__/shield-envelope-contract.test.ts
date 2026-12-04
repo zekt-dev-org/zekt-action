@@ -4,7 +4,7 @@
 // backend/api/CustomerApi.Tests/Contracts/shield-envelope.json, where a Core test checks the same shape against the
 // forwarding path. Update both copies together. KP-SHIELD-02.
 
-jest.mock('@actions/core', () => ({
+vi.mock('@actions/core', () => ({
   info: () => undefined,
   warning: () => undefined,
   error: () => undefined,

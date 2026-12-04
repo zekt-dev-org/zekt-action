@@ -1,9 +1,10 @@
+import type { Mock } from 'vitest';
 // Spec 162 — orchestration step conditions (ZA1–ZA8).
 // The agreed brief is zektMainWeb/specs/162-orchestration-step-conditions/plan.md § 3.7;
 // specs/162-orchestration-step-conditions/README.md in this repo points at it.
 
 // Mock @actions/core — capture info/warning/error, outputs and the summary tables.
-jest.mock('@actions/core', () => {
+vi.mock('@actions/core', () => {
   const infos: string[] = [];
   const warnings: string[] = [];
   const errors: string[] = [];
@@ -39,30 +40,27 @@ jest.mock('@actions/core', () => {
   };
 });
 
-jest.mock('@actions/github', () => ({
-  context: {
-    runId: 123456789,
-    repo: { owner: 'test-org', repo: 'test-repo' },
-  },
+// The run context comes from the runner's variables (src/context.ts), as in a real job.
+process.env.GITHUB_REPOSITORY = 'test-org/test-repo';
+process.env.GITHUB_RUN_ID = '123456789';
+
+vi.mock('../src/api-client', () => ({
+  submitOrchestration: vi.fn(),
+  getOrchestrationStatus: vi.fn(),
 }));
 
-jest.mock('../src/api-client', () => ({
-  submitOrchestration: jest.fn(),
-  getOrchestrationStatus: jest.fn(),
-}));
-
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const core = require('@actions/core') as {
+import * as coreModule from '@actions/core';
+const core = coreModule as unknown as {
   __infos: string[];
   __warnings: string[];
   __errors: string[];
   __outputs: Record<string, string>;
   __tables: unknown[][];
 };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const apiClient = require('../src/api-client') as {
-  submitOrchestration: jest.Mock;
-  getOrchestrationStatus: jest.Mock;
+import * as apiClientModule from '../src/api-client';
+const apiClient = apiClientModule as unknown as {
+  submitOrchestration: Mock;
+  getOrchestrationStatus: Mock;
 };
 
 import { runOrchestration } from '../src/orchestrate';

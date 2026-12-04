@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import { getRunContext } from './context.js';
 import {
   ActionInputs,
   OrchestrationPayload,
@@ -8,10 +8,10 @@ import {
   SubmitOrchestrationResponse,
   OrchestrationStatusResponse,
   OrchestrationStepStatus,
-} from './types';
-import { submitOrchestration, getOrchestrationStatus } from './api-client';
-import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses';
-import { OIDC_AUDIENCE } from './utils';
+} from './types.js';
+import { submitOrchestration, getOrchestrationStatus } from './api-client.js';
+import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses.js';
+import { OIDC_AUDIENCE } from './utils.js';
 
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
@@ -311,7 +311,8 @@ function decorateConditionError(err: unknown, request: SubmitOrchestrationReques
 // ============================================================================
 
 export async function runOrchestration(inputs: ActionInputs, oidcToken: string): Promise<void> {
-  const repository = `${github.context.repo.owner}/${github.context.repo.repo}`;
+  const run = getRunContext();
+  const repository = run.repository;
 
   // 1. Parse payload
   let rawPayload: unknown;
@@ -342,7 +343,7 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
   const effectiveMode = orchestrationPayload.execution_mode ?? inputs.executionMode;
 
   const request: SubmitOrchestrationRequest = {
-    workflow_run_id: github.context.runId,
+    workflow_run_id: run.runId,
     execution_mode: effectiveMode,
     services: orchestrationPayload.services as OrchestrationStep[],
   };

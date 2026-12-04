@@ -1,9 +1,10 @@
+import type { Mock } from 'vitest';
 // The standard (orchestrate: false) path and the Shield key fetch had no tests of their own: they entered the
 // coverage report only when the contract tests first loaded src/main.ts and src/shield.ts. These cover the branches
 // those two files take — the event path's input and payload errors, the Shield round trip through
 // POST /api/shield/keys, and every HTTP status that call turns into a message.
 
-jest.mock('@actions/core', () => {
+vi.mock('@actions/core', () => {
   const infos: string[] = [];
   const warnings: string[] = [];
   const outputs: Record<string, string> = {};
@@ -38,31 +39,30 @@ jest.mock('@actions/core', () => {
   };
 });
 
-jest.mock('@actions/github', () => ({
-  context: {
-    runId: 123456789,
-    repo: { owner: 'test-org', repo: 'test-repo' },
-    actor: 'test-actor',
-    sha: 'deadbeef',
-    ref: 'refs/heads/main',
-    workflow: 'test-workflow',
-  },
-}));
+// The run context comes from the runner's variables (src/context.ts), as in a real job.
+process.env.GITHUB_REPOSITORY = 'test-org/test-repo';
+process.env.GITHUB_RUN_ID = '123456789';
+process.env.GITHUB_ACTOR = 'test-actor';
+process.env.GITHUB_SHA = 'deadbeef';
+process.env.GITHUB_REF = 'refs/heads/main';
+process.env.GITHUB_WORKFLOW = 'test-workflow';
 
-jest.mock('@actions/http-client', () => {
-  const post = jest.fn();
+vi.mock('@actions/http-client', () => {
+  const post = vi.fn();
   return {
     __post: post,
-    HttpClient: jest.fn().mockImplementation(() => ({ post })),
+    HttpClient: vi.fn().mockImplementation(function () {
+      return { post };
+    }),
   };
 });
 
-jest.mock('../src/api-client', () => ({
-  sendEvent: jest.fn(),
+vi.mock('../src/api-client', () => ({
+  sendEvent: vi.fn(),
 }));
 
-jest.mock('../src/orchestrate', () => ({
-  runOrchestration: jest.fn(),
+vi.mock('../src/orchestrate', () => ({
+  runOrchestration: vi.fn(),
 }));
 
 import * as crypto from 'crypto';
@@ -74,19 +74,19 @@ import { run } from '../src/main';
 import { getConsumerKeys } from '../src/shield';
 import { EventRequest, ShieldEnvelope } from '../src/types';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const core = require('@actions/core') as {
+import * as coreModule from '@actions/core';
+const core = coreModule as unknown as {
   __infos: string[];
   __warnings: string[];
   __outputs: Record<string, string>;
   __inputValues: Record<string, string>;
 };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const http = require('@actions/http-client') as { __post: jest.Mock };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const apiClient = require('../src/api-client') as { sendEvent: jest.Mock };
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const orchestrate = require('../src/orchestrate') as { runOrchestration: jest.Mock };
+import * as httpModule from '@actions/http-client';
+const http = httpModule as unknown as { __post: Mock };
+import * as apiClientModule from '../src/api-client';
+const apiClient = apiClientModule as unknown as { sendEvent: Mock };
+import * as orchestrateModule from '../src/orchestrate';
+const orchestrate = orchestrateModule as unknown as { runOrchestration: Mock };
 
 /** The one response shape @actions/http-client's post() gives shield.ts. */
 function httpResponse(statusCode: number, body: string): unknown {
