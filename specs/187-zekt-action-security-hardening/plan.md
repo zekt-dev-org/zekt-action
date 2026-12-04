@@ -1175,6 +1175,33 @@ options Core put to them. The chosen option's label is quoted.
 
 ---
 
+## 14. Core progress
+
+Written by the `zekt-action-to-core` session in zektMainWeb, and edited only by that session. Each row says what Core
+built and where it is.
+- **Committed:** in zektMainWeb's local `main`.
+- **Pushed:** on `origin/main`.
+- **On production:** deployed through promotion; R3's gate.
+
+The owner asked for few pushes, to save runner minutes. So "committed" here does not mean "pushed".
+
+**Scope:** Phases 1–6. Phase 7 (Shield) is excluded on the owner's instruction (2026-12-04).
+
+| Row | What Core did | Core commit | State |
+|---|---|---|---|
+| A1.2 | — | — | in progress |
+| A3.2 | — | — | pending |
+| A4.2 | — | — | pending |
+| A4.3 | — | — | pending |
+| A4.4 | — | — | pending |
+| A6.1, A6.4 | — | — | pending |
+| A6.2 | — | — | pending |
+| A6.3 | — | — | pending |
+| A6.5 | — | — | pending |
+| A6.7 | — | — | pending |
+
+---
+
 ## Appendix A — Low findings from the review, and where they go
 
 | # | Finding | Disposition |
