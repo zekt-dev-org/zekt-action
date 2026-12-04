@@ -13,6 +13,8 @@ export interface ActionInputs {
   wait: boolean;
   /** The raw `wait-timeout-minutes` input; read only under `wait: true` (see parseWaitTimeoutMinutes). */
   waitTimeoutMinutes?: string;
+  /** `mask-step-outputs`: register every step output value as a secret before writing it (spec 187 Phase 4). */
+  maskStepOutputs?: boolean;
 }
 
 // ============================================================================

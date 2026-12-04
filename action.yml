@@ -69,6 +69,13 @@ inputs:
       with a message and a job summary instead of the runner killing the job.
     required: false
     default: '300'
+  mask-step-outputs:
+    description: >
+      With wait: true, register every step output value as a secret before writing it, so
+      GitHub masks it in this job's logs (v3.6.0+). Short values such as "1" are masked
+      wherever they appear, so leave it off unless the outputs are sensitive.
+    required: false
+    default: 'false'
 
 outputs:
   event-id:
@@ -90,6 +97,15 @@ outputs:
       Number of steps excluded by their conditions (spec 162), as a string.
       Only set when orchestrate: true AND wait: true, where it is always written
       ("0" when nothing was excluded) so a workflow expression can rely on it.
+  step_outputs:
+    description: >
+      Every step's outputs as one JSON object, { "<step_id>": { "<field>": value } }, exactly
+      as the service reported them; read it with fromJSON(). Only set when orchestrate: true
+      AND wait: true ("{}" when no step reported outputs; left out, with a warning, above
+      900 KB). The values come from the service's repository: untrusted input. Pass them to a
+      script through env:, never with ${{ }} inside run:. Each field is also written as
+      step_<step_id>_outputs_<field> when its name is 1-128 characters of a-z A-Z 0-9 _ - .
+      and no other step/field pair or output of this action has that name (v3.6.0+).
 
 runs:
   using: 'node24'

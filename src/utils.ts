@@ -25,6 +25,7 @@ export function getActionInputs(): ActionInputs {
   const executionMode = core.getInput('execution_mode', { required: false }) || 'sequential';
   const waitInput = core.getInput('wait', { required: false });
   const waitTimeoutMinutes = core.getInput('wait-timeout-minutes', { required: false });
+  const maskStepOutputs = core.getInput('mask-step-outputs', { required: false }) === 'true';
 
   const shield = shieldInput === 'true';
   const orchestrate = orchestrateInput === 'true';
@@ -40,6 +41,7 @@ export function getActionInputs(): ActionInputs {
     executionMode,
     wait,
     waitTimeoutMinutes,
+    maskStepOutputs,
   };
 }
 
@@ -92,4 +94,19 @@ export function readOrchestrationStepRef(): OrchestrationStepRef | null {
     '_zekt.orchestration present but incomplete (executionId and stepId required) — dropping orchestration_step_ref'
   );
   return null;
+}
+
+/**
+ * core.summary.addTable wraps cell text in <td> without escaping it
+ * (@actions/core summary.js). Caller-supplied values therefore reach the job
+ * summary as HTML. spec 162 (ZA6) adds a free-text column
+ * (condition_description), so every caller-supplied cell is escaped here.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

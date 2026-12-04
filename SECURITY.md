@@ -124,10 +124,18 @@ any workflow in that repository. Zekt stores them as reported.
 See GitHub's guidance on
 [script injection](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions#understanding-the-risk-of-script-injections).
 
+The action cannot make a value safe for your script; `env:` does that. What it does keep honest is the output
+*names* (`src/step-outputs.ts`):
+- **Field names.** A field gets its own output only if its name is 1–128 characters of `a-z A-Z 0-9 _ - .`.
+- **Collisions.** A name that two step/field pairs would share is written for neither.
+- **Reserved names.** A field can't overwrite an output the action writes itself, such as `step_<id>_status`.
+- **`step_outputs`.** Every step's outputs, collision-free, in one JSON object.
+- **Masking.** `mask-step-outputs: true` masks every value in the job's logs.
+
 ## Job summaries
 
-Values supplied by the caller or returned by Zekt are HTML-escaped before they are written to the orchestration job
-summary (`src/orchestrate.ts`).
+Values supplied by the caller or returned by Zekt are HTML-escaped before they are written to the job summary, on
+both the standard and the orchestration path (`escapeHtml` in `src/utils.ts`).
 
 ## Logging
 

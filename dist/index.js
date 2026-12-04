@@ -31712,6 +31712,7 @@ function getActionInputs() {
     const executionMode = getInput('execution_mode', { required: false }) || 'sequential';
     const waitInput = getInput('wait', { required: false });
     const waitTimeoutMinutes = getInput('wait-timeout-minutes', { required: false });
+    const maskStepOutputs = getInput('mask-step-outputs', { required: false }) === 'true';
     const shield = shieldInput === 'true';
     const orchestrate = orchestrateInput === 'true';
     const wait = waitInput === 'true';
@@ -31725,6 +31726,7 @@ function getActionInputs() {
         executionMode,
         wait,
         waitTimeoutMinutes,
+        maskStepOutputs,
     };
 }
 /**
@@ -31769,6 +31771,20 @@ function readOrchestrationStepRef() {
     warning('_zekt.orchestration present but incomplete (executionId and stepId required) — dropping orchestration_step_ref');
     return null;
 }
+/**
+ * core.summary.addTable wraps cell text in <td> without escaping it
+ * (@actions/core summary.js). Caller-supplied values therefore reach the job
+ * summary as HTML. spec 162 (ZA6) adds a free-text column
+ * (condition_description), so every caller-supplied cell is escaped here.
+ */
+function escapeHtml(value) {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 ;// CONCATENATED MODULE: ./src/version.ts
 /**
@@ -31778,7 +31794,7 @@ function readOrchestrationStepRef() {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.5.0';
+const VERSION = '3.6.0';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/shield.ts
@@ -31982,7 +31998,131 @@ const TERMINAL_STATUSES = new Set(['completed', 'failed', 'timed_out', 'cancelle
 /** Statuses that keep the poll going, until `wait-timeout-minutes`. */
 const NON_TERMINAL_STATUSES = new Set(['pending', 'running']);
 
+;// CONCATENATED MODULE: ./src/step-outputs.ts
+
+/**
+ * Writes an orchestration's step outputs as action outputs, under `wait: true` (spec 187 Phase 4, SEC-2).
+ *
+ * The values come from the service's repository: usually another account, and possibly any workflow run in that
+ * repository (KP-CORR-01). Zekt stores them as reported. They are untrusted input for the caller's workflow. This
+ * module cannot make a value safe for a script (only `env:` does that, see SECURITY.md), but it keeps the output
+ * *names* honest:
+ *
+ * - **Field names.** A field is written as `step_<id>_outputs_<field>` only when it matches OUTPUT_FIELD_RE. A dotted
+ *   field is written and readable with bracket syntax, but a `$zekt{{ … }}` template cannot address it, because there
+ *   `.` is a path separator; the charset agreed with Core for templates is TEMPLATE_FIELD_RE (A4.1).
+ * - **Collisions.** `step_id` may contain `_`, so two pairs can produce one name. Step `a` with field `b_outputs_c`
+ *   and step `a_outputs_b` with field `c` both make `step_a_outputs_b_outputs_c`. Such a name is written for neither
+ *   pair (owner's choice, Q5). The same goes for a name the action writes itself (RESERVED_OUTPUT_NAMES, and every
+ *   `step_<id>_status`).
+ * - **Values.** Strings are written as they are. Objects and arrays are written as JSON (owner's choice, Q4), not as
+ *   "[object Object]" or "1,2". Numbers, booleans and null are written with String().
+ * - **`step_outputs`.** Every step's outputs, exactly as reported, in one JSON object read with `fromJSON()`. It has
+ *   no flattening and no collisions. It is left out, with a warning, when it would exceed STEP_OUTPUTS_MAX_BYTES
+ *   (GitHub allows 1 MB of outputs per job).
+ */
+/** The charset of a field written as its own output. */
+const OUTPUT_FIELD_RE = /^[a-zA-Z0-9_.-]{1,128}$/;
+/** The charset of a top-level field a `$zekt{{ steps.<id>.outputs.<field> }}` template can address (A4.1). */
+const TEMPLATE_FIELD_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+/**
+ * Output names the action writes, or will write, itself. `resumed_from` and `attempt` are reserved for spec 184
+ * (A4.6).
+ */
+const RESERVED_OUTPUT_NAMES = [
+    'execution_id',
+    'execution_status',
+    'excluded_steps',
+    'step_outputs',
+    'resumed_from',
+    'attempt',
+];
+const STEP_OUTPUTS_MAX_BYTES = 900 * 1024;
+function encodeOutputValue(value) {
+    if (typeof value === 'string')
+        return value;
+    if (value !== null && typeof value === 'object')
+        return JSON.stringify(value);
+    return String(value);
+}
+/** A field name as it appears in a log line: quoted, and cut short if it is long. */
+function shown(field) {
+    return JSON.stringify(field.length > 80 ? `${field.slice(0, 80)}…` : field);
+}
+/** Registers every non-empty string inside `value` with core.setSecret, and the encoded value itself. */
+function mask(value) {
+    if (typeof value === 'string') {
+        if (value !== '')
+            setSecret(value);
+        return;
+    }
+    if (value !== null && typeof value === 'object') {
+        for (const inner of Object.values(value))
+            mask(inner);
+        const encoded = JSON.stringify(value);
+        if (encoded !== '{}' && encoded !== '[]')
+            setSecret(encoded);
+        return;
+    }
+    if (value !== null && value !== undefined)
+        setSecret(String(value));
+}
+function writeStepOutputs(steps, options) {
+    const reserved = new Set([...RESERVED_OUTPUT_NAMES, ...steps.map((s) => `step_${s.step_id}_status`)]);
+    const byName = new Map();
+    const structured = {};
+    for (const step of steps) {
+        const outputs = step.outputs;
+        if (outputs === undefined || outputs === null)
+            continue;
+        structured[step.step_id] = outputs;
+        // Core returns an array or scalar output as reported (A4.3); older Core may not. Neither has fields to flatten.
+        if (typeof outputs !== 'object' || Array.isArray(outputs)) {
+            warning(`Step '${step.step_id}' reported outputs that are not a JSON object, so no step_${step.step_id}_outputs_* ` +
+                'output is written for it. Read them from the step_outputs output.');
+            continue;
+        }
+        for (const [field, value] of Object.entries(outputs)) {
+            if (!OUTPUT_FIELD_RE.test(field)) {
+                warning(`Step '${step.step_id}' reported the output field ${shown(field)}, which is not 1-128 characters of ` +
+                    'a-z, A-Z, 0-9, _, - and ., so it is not written as its own output. Read it from the step_outputs output.');
+                continue;
+            }
+            const name = `step_${step.step_id}_outputs_${field}`;
+            const entries = byName.get(name) ?? [];
+            entries.push({ stepId: step.step_id, field, value });
+            byName.set(name, entries);
+        }
+    }
+    for (const [name, entries] of byName) {
+        if (reserved.has(name)) {
+            warning(`Step '${entries[0].stepId}' field ${shown(entries[0].field)} would be written as ${name}, a name this ` +
+                'action writes itself, so it is not written. Read it from the step_outputs output.');
+            continue;
+        }
+        if (entries.length > 1) {
+            const pairs = entries.map((e) => `step '${e.stepId}' field ${shown(e.field)}`).join(' and ');
+            warning(`${pairs} would all be written as ${name}, so it is written for none of them. ` +
+                'Read them from the step_outputs output.');
+            continue;
+        }
+        if (options.mask)
+            mask(entries[0].value);
+        setOutput(name, encodeOutputValue(entries[0].value));
+    }
+    const json = JSON.stringify(structured);
+    if (Buffer.byteLength(json, 'utf8') > STEP_OUTPUTS_MAX_BYTES) {
+        warning(`The step_outputs output would be ${Buffer.byteLength(json, 'utf8')} bytes, more than the ` +
+            `${STEP_OUTPUTS_MAX_BYTES} this action writes (GitHub allows 1 MB of outputs per job), so it is not written.`);
+        return;
+    }
+    if (options.mask)
+        mask(structured);
+    setOutput('step_outputs', json);
+}
+
 ;// CONCATENATED MODULE: ./src/orchestrate.ts
+
 
 
 
@@ -32140,20 +32280,6 @@ function warnOnBadTemplatePatterns(payload) {
 // ============================================================================
 // Helpers
 // ============================================================================
-/**
- * core.summary.addTable wraps cell text in <td> without escaping it
- * (@actions/core summary.js). Caller-supplied values therefore reach the job
- * summary as HTML. spec 162 (ZA6) adds a free-text column
- * (condition_description), so every caller-supplied cell is escaped here.
- */
-function escapeHtml(value) {
-    return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
 /** The `condition` cell: the boolean as submitted, with its description after it. */
 function conditionCell(step) {
     if (step.condition === undefined || step.condition === null)
@@ -32300,7 +32426,7 @@ async function runOrchestration(inputs, oidcToken) {
     // 5. Optionally wait for completion
     let poll;
     if (inputs.wait) {
-        poll = await pollUntilTerminal(inputs.orchestrationApiUrl, oidcToken, repository, executionId, request, waitTimeoutMinutes);
+        poll = await pollUntilTerminal(inputs.orchestrationApiUrl, oidcToken, repository, executionId, request, waitTimeoutMinutes, inputs.maskStepOutputs ?? false);
     }
     const finalStatus = poll?.response;
     // 6. Write job summary — before the throws below (F2), so a failed or timed-out
@@ -32367,7 +32493,7 @@ function tokenSource(initial) {
  * terminal nor the non-terminal set stops it at once, and so does the deadline.
  * Either way the orchestration itself is left running in Zekt; only the wait ends.
  */
-async function pollUntilTerminal(apiUrl, oidcToken, repository, executionId, request, timeoutMinutes) {
+async function pollUntilTerminal(apiUrl, oidcToken, repository, executionId, request, timeoutMinutes, maskStepOutputs) {
     info(`Polling orchestration status for ${executionId} (every 30s, for up to ${minutes(timeoutMinutes)}) ...`);
     const deadline = Date.now() + timeoutMinutes * 60_000;
     const tokens = tokenSource(oidcToken);
@@ -32412,12 +32538,8 @@ async function pollUntilTerminal(apiUrl, oidcToken, repository, executionId, req
     const status = statusResponse.status;
     setOutput('execution_status', status);
     const steps = statusResponse.steps ?? [];
-    // Write each step's outputs as step_{step_id}_outputs_{field}=value
-    for (const step of steps) {
-        for (const [field, value] of Object.entries(step.outputs ?? {})) {
-            setOutput(`step_${step.step_id}_outputs_${field}`, String(value));
-        }
-    }
+    // Each step's outputs as step_{step_id}_outputs_{field}, plus all of them as step_outputs (spec 187 Phase 4).
+    writeStepOutputs(steps, { mask: maskStepOutputs });
     // spec 162 (ZA5): a step's status, so a workflow can tell an excluded step
     // from one that ran and reported nothing — both write no outputs.
     for (const step of steps) {
@@ -32608,16 +32730,17 @@ async function writeJobSummary(inputs, run, response, shieldEnabled) {
             { data: 'Property', header: true },
             { data: 'Value', header: true },
         ],
-        ['Event Type', inputs.eventType],
+        // Caller- and Zekt-supplied cells reach the summary as HTML unless escaped (escapeHtml; review finding L9).
+        ['Event Type', escapeHtml(inputs.eventType)],
         [
             'Repository',
-            run.repository,
+            escapeHtml(run.repository),
         ],
-        ['Workflow', run.workflow],
+        ['Workflow', escapeHtml(run.workflow)],
         ['Run ID', run.runId.toString()],
         ['Shield', shieldEnabled ? '🛡️ Enabled' : 'Disabled'],
         ['Status', response.success ? '✅ Success' : '❌ Failed'],
-        ['Event ID', response.eventId || 'N/A'],
+        ['Event ID', escapeHtml(response.eventId || 'N/A')],
         ['Consumers Notified', (response.consumersNotified || 0).toString()],
     ])
         .addRaw('<hr>')

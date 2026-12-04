@@ -11,7 +11,8 @@ import {
 } from './types.js';
 import { submitOrchestration, getOrchestrationStatus } from './api-client.js';
 import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses.js';
-import { OIDC_AUDIENCE } from './utils.js';
+import { OIDC_AUDIENCE, escapeHtml } from './utils.js';
+import { writeStepOutputs } from './step-outputs.js';
 
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
@@ -211,21 +212,6 @@ function warnOnBadTemplatePatterns(payload: OrchestrationPayload): void {
 // Helpers
 // ============================================================================
 
-/**
- * core.summary.addTable wraps cell text in <td> without escaping it
- * (@actions/core summary.js). Caller-supplied values therefore reach the job
- * summary as HTML. spec 162 (ZA6) adds a free-text column
- * (condition_description), so every caller-supplied cell is escaped here.
- */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /** The `condition` cell: the boolean as submitted, with its description after it. */
 function conditionCell(step: OrchestrationStep): string {
   if (step.condition === undefined || step.condition === null) return '';
@@ -402,7 +388,8 @@ export async function runOrchestration(inputs: ActionInputs, oidcToken: string):
       repository,
       executionId,
       request,
-      waitTimeoutMinutes
+      waitTimeoutMinutes,
+      inputs.maskStepOutputs ?? false
     );
   }
   const finalStatus = poll?.response;
@@ -506,7 +493,8 @@ async function pollUntilTerminal(
   repository: string,
   executionId: string,
   request: SubmitOrchestrationRequest,
-  timeoutMinutes: number
+  timeoutMinutes: number,
+  maskStepOutputs: boolean
 ): Promise<PollResult> {
   core.info(
     `Polling orchestration status for ${executionId} (every 30s, for up to ${minutes(timeoutMinutes)}) ...`
@@ -560,12 +548,8 @@ async function pollUntilTerminal(
 
   const steps = statusResponse.steps ?? [];
 
-  // Write each step's outputs as step_{step_id}_outputs_{field}=value
-  for (const step of steps) {
-    for (const [field, value] of Object.entries(step.outputs ?? {})) {
-      core.setOutput(`step_${step.step_id}_outputs_${field}`, String(value));
-    }
-  }
+  // Each step's outputs as step_{step_id}_outputs_{field}, plus all of them as step_outputs (spec 187 Phase 4).
+  writeStepOutputs(steps, { mask: maskStepOutputs });
 
   // spec 162 (ZA5): a step's status, so a workflow can tell an excluded step
   // from one that ran and reported nothing — both write no outputs.
