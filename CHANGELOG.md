@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Version scheme (spec 187 Phase 0).** Versions are `MAJOR.MINOR.PATCH` with MINOR and PATCH 0–99, never zero-padded: `3.10.0`, not `3.10.00`.
+  - `release.yml` releases only tags of that shape. Its first step refuses any other tag, so a malformed tag such as `v.0.1` can no longer cut a release or force-move a major tag named `v`.
+  - `create-release.ps1` uses the same pattern and refuses a MINOR or PATCH above 99.
+- **One source for the user agent.** `src/version.ts` holds the version, and both HTTP clients send `USER_AGENT` from it. Tests check it against `package.json` and against the first released heading here.
+
 ## [3.3.6] - 2026-12-03
 
 **Documentation only: the pin table no longer promises a 6-hour poll that cannot happen.** Nothing in the action's behaviour changes, and the minimum version for `wait: true` is still v3.3.5.
