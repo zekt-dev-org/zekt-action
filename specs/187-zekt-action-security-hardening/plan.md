@@ -1241,11 +1241,11 @@ This section is zekt-action's; § 14 is Core's.
 
 | Branch | Commit | Version |
 |---|---|---|
-| `sec/187-p3` | `85c53f5` | 3.5.0 |
-| `sec/187-p4` | `2ac3bfa` | 3.6.0 |
-| `sec/187-p6` | `d115f2e` | 3.7.0 |
+| `sec/187-p3` | `746b4ab` | 3.5.0 |
+| `sec/187-p4` | `4031edb` | 3.6.0 |
+| `sec/187-p6` | `2edfd5b` | 3.7.0 |
 
-These tips include `main` after the Dependabot merges below: `ncc` 0.45, ESLint 10, the error causes. 229 tests pass and lint shows 0 errors.
+These tips include `main` after the Dependabot merges below: `ncc` 0.45, ESLint 10, TypeScript 6.0.3 and the error causes. 229 tests pass and lint shows 0 errors.
 
 The one real conflict was in `src/utils.ts`, on `p4`: Phase 4's `escapeHtml` and `main`'s `toPlainText` had both been appended to the end of the file. Both are kept.
 
@@ -1328,9 +1328,10 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | #8 | `eslint` 10 | Merged, `e797df9` |
 | #9 | `@eslint/js` 10 | Its new recommended rule `preserve-caught-error` flagged five rethrows that dropped the original error. Each now passes `{ cause }`, with unchanged messages (`main.ts`, `orchestrate.ts` ×2, `shield.ts` ×2). `main` merged in and the lockfile regenerated (`c952288`). Merged, `0b7bd45` |
 | #7 | `@vercel/ncc` 0.45, Prettier 3.10 | The drift check rightly failed: `ncc` 0.45 emits a different bundle. `dist/` rebuilt from an LF checkout; still ESM; smoke-run on Node 24 (`4307400`). Merged, `bf0219a` |
-| #11 | TypeScript 7 | **Not merged.** `npm ci` fails: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0` only. On the owner's instruction, #13 (merged as `9282658`) adds a Dependabot ignore rule for `typescript` `>=6.1.0` until `typescript-eslint` supports newer versions. Dependabot then closed #11 itself, and opened #14 for TypeScript 6.0.3, which the rule still allows. #14 is not reviewed yet. |
+| #11 | TypeScript 7 | **Not merged.** `npm ci` fails: `typescript-eslint` 8 accepts TypeScript `>=4.8.4 <6.1.0` only. On the owner's instruction, #13 (merged as `9282658`) adds a Dependabot ignore rule for `typescript` `>=6.1.0` until `typescript-eslint` supports newer versions. Dependabot then closed #11 itself, and opened #14 for TypeScript 6.0.3, which the rule still allows. |
+| #14 | TypeScript 6.0.3 | Merged, `49bc9ca`. CI passed, including the drift check: TypeScript 6 builds the same `dist/` |
 
-`main` at `bf0219a` passes Validate. These changes ship in the next release (3.5.0). They are developer tooling plus `cause` on rethrown errors; nothing a caller sees changes.
+`main` at `49bc9ca` passes Validate. No Dependabot PR is open. These changes ship in the next release (3.5.0). They are developer tooling plus `cause` on rethrown errors; nothing a caller sees changes.
 
 **Verified locally on `sec/187-p6`:**
 - 223 tests pass, with 83.7% branch coverage when the runner variables are set; lint has 0 errors; `npm audit` reports 0 vulnerabilities.
