@@ -31707,6 +31707,18 @@ function readOrchestrationStepRef() {
     warning('_zekt.orchestration present but incomplete (executionId and stepId required) — dropping orchestration_step_ref');
     return null;
 }
+/**
+ * A response body reduced to plain text for a log line or an error message: tags removed, then any `<` or `>` that
+ * is left, so a nested or broken tag such as `<scr<script>ipt>` cannot survive the single pass (CodeQL
+ * js/incomplete-multi-character-sanitization), and whitespace collapsed.
+ */
+function toPlainText(body) {
+    return body
+        .replace(/<[^>]*>/g, '')
+        .replace(/[<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
 
 ;// CONCATENATED MODULE: ./src/version.ts
 /**
@@ -31827,6 +31839,7 @@ async function encryptPayload(payload, consumerKeys) {
 ;// CONCATENATED MODULE: ./src/api-client.ts
 
 
+
 function makeClient() {
     return new HttpClient(USER_AGENT);
 }
@@ -31849,8 +31862,8 @@ function extractErrorMessage(body) {
             return msg.trim();
     }
     catch {
-        // not JSON — strip HTML tags and collapse whitespace
-        return trimmed.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
+        // not JSON — reduce an HTML or text body to plain text
+        return toPlainText(trimmed).slice(0, 400);
     }
     return trimmed.slice(0, 400);
 }

@@ -90,3 +90,16 @@ export function readOrchestrationStepRef(): OrchestrationStepRef | null {
   );
   return null;
 }
+
+/**
+ * A response body reduced to plain text for a log line or an error message: tags removed, then any `<` or `>` that
+ * is left, so a nested or broken tag such as `<scr<script>ipt>` cannot survive the single pass (CodeQL
+ * js/incomplete-multi-character-sanitization), and whitespace collapsed.
+ */
+export function toPlainText(body: string): string {
+  return body
+    .replace(/<[^>]*>/g, '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
