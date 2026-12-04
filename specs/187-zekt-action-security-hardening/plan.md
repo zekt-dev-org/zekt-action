@@ -1333,7 +1333,8 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 
 **Still owed by zekt-action, or by the owner:**
 - **Deleting the malformed tags** `v`, `v.0.1` (public, with releases) and `vv1.0.0` (local) (Q2). Waits for the owner's confirmation at the moment it runs.
-- **Repository settings** (§ 6.2 h): rulesets, private vulnerability reporting, secret scanning, and immutable releases after a test (Q8).
+- **Repository settings** (§ 6.2 h): rulesets, secret scanning, and immutable releases after a test (Q8).
+  - **Private vulnerability reporting is done.** It was switched on 2026-12-04 on the owner's instruction (`{"enabled": true}`). zekt-docs found it off: SECURITY.md, released in 3.3.7, already named it as a channel.
 - **Core:** when zekt-action's fixture copy reaches `main`, change `zekt-action-endpoints.json` in `tests/contract-fixture-copies.test.mjs` from `copy: null` to `"__tests__/fixtures/zekt-action-endpoints.json"`.
 
 ---
