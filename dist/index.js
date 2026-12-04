@@ -31651,7 +31651,7 @@ const KNOWN_HOSTS = [
 /** Plain http is allowed only here, for a backend run locally (`func start`). WHATWG spells IPv6 hosts in brackets. */
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 /** The defaults for an unset input. They must equal action.yml's `default:` values. */
-const DEFAULT_ZEKT_API_URL = 'https://fxdevzektapp.azurewebsites.net';
+const DEFAULT_ZEKT_API_URL = 'https://api.zekt.dev';
 const DEFAULT_ORCHESTRATION_API_URL = 'https://www.zekt.dev';
 /**
  * Checks and normalises an API URL input. Returns the URL without a trailing slash, so `${url}/api/...` never
@@ -31794,7 +31794,7 @@ function escapeHtml(value) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.6.0';
+const VERSION = '3.7.0';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/shield.ts

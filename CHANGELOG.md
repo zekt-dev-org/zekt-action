@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-04
+
+**`zekt-api-url` defaults to `https://api.zekt.dev`** (spec 187 Phase 6). The new default is Zekt's own custom domain on the same production service, and nothing else changes for callers.
+
+### Changed
+- **New default for `zekt-api-url`, used for events and Shield keys:** `https://api.zekt.dev`, replacing `https://fxdevzektapp.azurewebsites.net`.
+  - The old name lives under Azure's shared `azurewebsites.net` domain; the new one is in DNS Zekt controls.
+  - Zekt has committed never to release the old Function App name, so `zekt-api-url: https://fxdevzektapp.azurewebsites.net` keeps working, and so does every earlier release that defaults to it.
+  - `orchestration-api-url` still defaults to `https://www.zekt.dev`.
+  - The default follows Zekt Core's contract fixture: its `releases` entry from 3.7.0 on names `api.zekt.dev`.
+
 ## [3.6.0] - 2026-12-04
 
 **Orchestration step outputs keep honest names, and a new `step_outputs` output carries all of them** (spec 187 Phase 4). Step outputs come from the service's repository: untrusted input. Pass them to scripts through `env:`; see SECURITY.md.
