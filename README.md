@@ -58,7 +58,7 @@ jobs:
 | `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.5 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
 | `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.3+) |
 | `mask-step-outputs` | No | `false` | With `wait: true`, mask every step output value in this job's logs (v3.6.0+). Short values are masked wherever they appear |
-| `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL for events and Shield keys (for testing/staging). The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
+| `zekt-api-url` | No | `https://api.zekt.dev` | Zekt API URL for events and Shield keys. Before v3.7.0 the default was `https://fxdevzektapp.azurewebsites.net`, the same Zekt service, which keeps working when set explicitly. The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
 | `orchestration-api-url` | No | `https://www.zekt.dev` | Zekt API URL for the orchestration endpoints. The same rules apply |
 
 ### API URL rules

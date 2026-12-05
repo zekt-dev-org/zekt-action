@@ -22,7 +22,7 @@ inputs:
       token is sent to it. Must be https:// (http:// only for localhost, 127.0.0.1 and [::1]), with no
       credentials, query or fragment; a host that is not Zekt's runs with a warning (v3.5.0+).
     required: false
-    default: 'https://fxdevzektapp.azurewebsites.net'
+    default: 'https://api.zekt.dev'
   shield:
     description: >
       Enable end-to-end encryption of payload (requires consumers with Shield enabled).

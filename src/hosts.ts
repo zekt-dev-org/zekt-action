@@ -21,7 +21,7 @@ export const KNOWN_HOSTS: readonly string[] = [
 export const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
 
 /** The defaults for an unset input. They must equal action.yml's `default:` values. */
-export const DEFAULT_ZEKT_API_URL = 'https://fxdevzektapp.azurewebsites.net';
+export const DEFAULT_ZEKT_API_URL = 'https://api.zekt.dev';
 export const DEFAULT_ORCHESTRATION_API_URL = 'https://www.zekt.dev';
 
 /**
