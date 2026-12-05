@@ -85,7 +85,9 @@ outputs:
       per workflow run: a later send in the same run returns the first send's
       event-id and is not delivered.
   status:
-    description: 'Status of the event submission (success/failed)'
+    description: >
+      success when the event was sent; failed when the step failed, for any reason
+      and on either path (set on failure from v3.7.2; earlier releases left it unset).
   consumers-notified:
     description: >
       Deprecated — removed in the next major version. Zekt no longer answers a

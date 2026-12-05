@@ -31810,7 +31810,7 @@ function toPlainText(body) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.7.1';
+const VERSION = '3.7.2';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/shield.ts
@@ -32736,6 +32736,9 @@ async function run() {
     catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         core_error(`❌ Failed: ${errorMessage}`);
+        // `status` is documented as success/failed. Setting it on failure lets a `continue-on-error` caller branch on it,
+        // and lets CI tell "the action loaded and failed" from "action.yml never loaded" (spec 187, 3.7.1 incident).
+        setOutput('status', 'failed');
         throw error;
     }
 }
