@@ -234,8 +234,8 @@ From v3.8.0, the first line of the step's log names the action version that ran 
 zekt-action 3.8.0 (zekt-dev-org/zekt-action@v3)
 ```
 
-When the action runs from a local checkout (`uses: ./`), the line ends in `(local checkout)` instead. The job summary
-shows the same text in a `zekt-action` row, under "Zekt Event Delivery" and under "Zekt Orchestration".
+When the action runs from a local checkout (`uses: ./`), the line ends in `(local checkout)` instead. From v3.9.0, the
+job summary shows the same text in a `zekt-action` row, under "Zekt Event Delivery" and under "Zekt Orchestration".
 
 Set `show-logo: 'true'` to print the Zekt logo above that line. It only changes the log:
 

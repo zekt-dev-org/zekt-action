@@ -6,8 +6,8 @@
 `zektMainWeb/specs/188-version-line-and-logo/README.md` (Core commit `3f4bd0b1`, 2026-12-05). As with spec 187,
 answers and changes are made here, in place, and the plan is never copied into Core.
 
-**Status:** 🔨 **Phases 1 and 2 merged (#21); Phase 3 (version row only, Q4 (a)) built on a branch; all three ship
-as 3.8.0, not yet released** (§ 9).
+**Status:** 🔨 **Phases 1 and 2 released as 3.8.0; Phase 3 (version row only, Q4 (a)) built for 3.9.0 (#24), not
+yet merged or released** (§ 9).
 
 *Amended 2026-12-05 (owner decisions):* the owner answered Q1, Q2, Q3 and Q5, each with the recommended option, and
 authorised Phases 1 and 2. § 7 records the answers. Q4 (Phase 3) stays open.
@@ -237,8 +237,18 @@ Release 3.8.0, which is the next minor after spec 187 Phase 6.
 `getActionInputs()`, so `printBanner()` reads `show-logo` itself and `ActionInputs` is unchanged. That also keeps the
 inputs object handed to `runOrchestration` byte-identical with the logo on and off.
 
-**Phase 3, built 2026-12-05** on branch `feat/188-phase-3-version-row`, from `main` at `bf03154` (Phases 1 and 2
-merged, 3.8.0 not yet tagged), so it joins 3.8.0 instead of taking a version of its own.
+**Phases 1 and 2, released 2026-12-05 as 3.8.0.**
+- **Merged:** #21, merge commit `bf03154`, after `validate`, `analyze` and CodeQL passed on its last commit `816a032`.
+- **Tagged:** annotated `v3.8.0` on `bf03154`. Release run `47576050346` passed every step: the tag checks, lint, tests,
+  build, the `dist/` drift check, build provenance, the GitHub release ("Release v3.8.0", marked Latest) and the move
+  of `v3`.
+- **`v3`:** moved by that run to `bf03154` ("Update v3 to v3.8.0"), so every `@v3` caller has the version line.
+- **Provenance:** `gh attestation verify dist/index.js --repo zekt-dev-org/zekt-action`, run on `dist/index.js` at the
+  tag, passes. Its attestation names `refs/tags/v3.8.0` at `bf03154`.
+
+**Phase 3, built 2026-12-05** on branch `feat/188-phase-3-version-row`, from `main` at `bf03154`. The branch was cut
+before 3.8.0 was tagged and first joined 3.8.0. 3.8.0 was then released without it, so on 2026-12-06 it moved to
+3.9.0, with its own CHANGELOG entry, and the 3.8.0 entry went back to the text that was released.
 
 | Item | Where | State |
 |---|---|---|
@@ -246,11 +256,11 @@ merged, 3.8.0 not yet tagged), so it joins 3.8.0 instead of taking a version of 
 | The same row, last in the "Zekt Orchestration" overview, escaped with the other cells | `src/orchestrate.ts` `writeOrchestrationSummary` | built |
 | Tests: the row on both paths, `(local checkout)` without the runner variables, a ref holding `<` and `>` escaped | `__tests__/standard-path-and-shield-keys.test.ts`, `__tests__/orchestration-wait.test.ts` | pass (failed before the change) |
 | Logo image in the summary (§ 5 item 2) | none | not built: Q4 (a) |
-| Docs, bundle | `README.md` ("Version line and logo"), `CHANGELOG.md` 3.8.0, `dist/` | done |
+| Docs, version bump, bundle | `README.md` ("Version line and logo"), `CHANGELOG.md` 3.9.0, `package.json`, `package-lock.json`, `src/version.ts`, `dist/` | done |
 
 **Still to do:**
-- Merge and release 3.8.0. Moving `v3` is the owner's call (spec 187 R3). If 3.8.0 is tagged before this branch is
-  merged, this branch takes 3.9.0 instead.
-- § 3.3: check that `GITHUB_ACTION_REF` is set for this `node24` action when it is called by tag. Run an example
-  repository on `@v3` and on `@v3.8.0` after the release. `test-integration.yml` calls `./`, so it can only show
-  `(local checkout)`.
+- Merge #24 and release 3.9.0. Moving `v3` is the owner's call (spec 187 R3).
+- § 3.3: check that `GITHUB_ACTION_REF` is set for this `node24` action when it is called by tag. 3.8.0 is out, so
+  this can run now: an example repository on `@v3` and on `@v3.8.0` should log
+  `zekt-action 3.8.0 (zekt-dev-org/zekt-action@v3)` (or `@v3.8.0`), not `(local checkout)`. `test-integration.yml`
+  calls `./`, so it can only show `(local checkout)`.

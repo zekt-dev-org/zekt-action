@@ -7,14 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-06
+
+**The job summary names the action version that ran** (spec 188 Phase 3). It changes only the summary: nothing that is sent to Zekt changes.
+
+### Added
+- **Version row in the job summary.** The table under "Zekt Event Delivery" and under "Zekt Orchestration" ends in a `zekt-action` row with the same text as the version line 3.8.0 added to the log, for example `zekt-action 3.9.0 (zekt-dev-org/zekt-action@v3)`.
+
 ## [3.8.0] - 2026-12-05
 
-**The log and the job summary name the action version that ran, and a new `show-logo` input prints the Zekt logo** (spec 188 Phases 1 to 3). They change only the log and the summary: nothing that is sent to Zekt changes.
+**The log names the action version that ran, and a new `show-logo` input prints the Zekt logo** (spec 188 Phases 1 and 2). Both change only the log: nothing that is sent to Zekt changes.
 
 ### Added
 - **Version line.** The first line of every run's log is `zekt-action <version> (<repository>@<ref>)`, for example `zekt-action 3.8.0 (zekt-dev-org/zekt-action@v3)`. The version is the build that ran, so a workflow pinned to `@v3` can see which release it got. With `uses: ./` the line ends in `(local checkout)`. It comes before anything that can fail, so it is in the log even when an input is invalid.
 - **`show-logo` input** (default `false`). With `'true'`, the step prints a plain-ASCII Zekt logo above the version line.
-- **Version row in the job summary.** The table under "Zekt Event Delivery" and under "Zekt Orchestration" ends in a `zekt-action` row with the same text as the version line.
 
 ## [3.7.1] - 2026-12-05
 
