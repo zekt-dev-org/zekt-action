@@ -1247,15 +1247,24 @@ This section is zekt-action's; § 14 is Core's.
 
 | Branch | Commit | Version |
 |---|---|---|
-| `sec/187-p3` | `746b4ab` | 3.5.0 |
-| `sec/187-p4` | `4031edb` | 3.6.0 |
-| `sec/187-p6` | `2edfd5b` | 3.7.0 |
+| `sec/187-p3` | `f169995` | 3.5.0 |
+| `sec/187-p4` | `fef45ac` | 3.6.0 |
+| `sec/187-p6` | `df71679` | 3.7.0 |
 
-These tips include `main` after the Dependabot merges below: `ncc` 0.45, ESLint 10, TypeScript 6.0.3 and the error causes. 229 tests pass and lint shows 0 errors.
+**What these tips include:**
+- `main` after the Dependabot merges below: `ncc` 0.45, ESLint 10, TypeScript 6.0.3 and the error causes;
+- #15, one event per run. Its `[Unreleased]` CHANGELOG entry moved into 3.5.0's, which also gained lines for the error causes and the tooling.
+
+Release dates are now 2026-12-05. 229 tests pass and lint shows 0 errors.
 
 The one real conflict was in `src/utils.ts`, on `p4`: Phase 4's `escapeHtml` and `main`'s `toPlainText` had both been appended to the end of the file. Both are kept.
 
-They wait for Core's production deploy.
+**R3 is met (2026-12-05):** Core's side of Phases 1–6 is on production (§ 14).
+- Production deploy run `47361010209`, at `8bb4f39c`, 2026-12-04 15:05Z.
+- Stage 4e was green on `fxdevzektapp.azurewebsites.net` and `api.zekt.dev`, and on both staging hosts.
+- A6.7's certificate and health alert exists in production.
+
+Phases 3, 4 and 6 can therefore be pushed, merged and released in order (3.5.0, 3.6.0, 3.7.0), on the owner's go-ahead.
 
 The branches stack: each contains the phases before it. They merge in release order, and a fix to a lower branch is merged forward into the ones above it, never rebased.
 
@@ -1272,9 +1281,9 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 1 | 3.3.7 | `sec/187-p1` (`b571ee6`), #4 | SECURITY.md rewritten from the code with the A1.1 wording and the owner's contact (Q7), guarded by `__tests__/security-md.test.ts`. **Also review finding L8**, moved here from 7a so SECURITY.md's logging section is true when it ships: no token length or prefix in the log, and an error body capped at 200 characters | now |
 | 2 | 3.3.8 | `sec/187-p2` (`793f7b2`), #5 | `permissions: {}` everywhere; every action pinned to a full SHA; Dependabot; CI runs lint, test, build, the drift check and a non-blocking audit; `release.yml` refuses a tag that is off `main` or differs from `package.json`, rebuilds, checks `dist/` and attests provenance; CodeQL, Scorecard, CODEOWNERS, `.gitattributes` (LF for every file, see below); `delete-workflow-entries.ps1` retired (Q9). **Also 8.2 a**, docs only, so it ships now: the README examples pass values through `env:`, guarded by `__tests__/no-expression-in-run.test.ts` | now |
 | 5 | **3.4.0** | `sec/187-p5` (`2a97296`), #6 | `@actions/github` dropped for `src/context.ts` (A5.1, pinned by `__tests__/context.test.ts`, including its fallbacks for unset variables); ESM on `@actions/core` 3.0.1 and `@actions/http-client` 4.0.1; Jest → Vitest 5 (same tests and thresholds); ESLint 9; `npm audit` 0 for production and dev; the CI audit is required | now |
-| 3 | **3.5.0** | `sec/187-p3` (`4d19cf8`), local | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | after Core is on production |
-| 4 | **3.6.0** | `sec/187-p4` (`4da78c4`), local | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | after Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04) |
-| 6 | 3.7.0 | `sec/187-p6` (`a3f0bac`), local | `zekt-api-url` defaults to `https://api.zekt.dev` | after Core is on production with Stage 4e green on both hosts |
+| 3 | **3.5.0** | `sec/187-p3` (`f169995`), local | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | now: Core is on production |
+| 4 | **3.6.0** | `sec/187-p4` (`fef45ac`), local | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | now: Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04) |
+| 6 | 3.7.0 | `sec/187-p6` (`df71679`), local | `zekt-api-url` defaults to `https://api.zekt.dev` | now, after 3.6.0: Core is on production with Stage 4e green on both hosts |
 | 7 | — | — | Not started: Core's Shield side comes first | — |
 
 **Where the build differs from the plan text above:**
