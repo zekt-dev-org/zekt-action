@@ -133,6 +133,28 @@ jobs:
           event-type: 'build-complete'
 ```
 
+### One event per workflow run
+
+**Zekt delivers at most one event per workflow run, and the first send wins.** A later send in the same run is
+answered with success but **not delivered**: its `event-type` and `payload` are dropped. It returns the same `event-id`
+as the first send. This applies across all jobs and matrix legs of the run. A re-run of the workflow counts as a new
+run, and can send its own event.
+
+The `event-id` is the run's correlation id, `<run id>-default`, or `<run id>-attempt<n>-default` from the second run
+attempt on. It is what consumers receive as `zekt.correlationId`, and their de-duplication key.
+
+Zekt delivers the event once the workflow run has **completed**, not at the moment the action sends it.
+
+If you need to announce several things from one workflow, send **one** event with a payload that carries all of them,
+or send each from its own workflow run:
+
+```yaml
+- uses: zekt-dev-org/zekt-action@v3
+  with:
+    event-type: 'release'
+    payload: '{"build": "complete", "deployment": "production", "version": "1.4.0"}'
+```
+
 ### With Custom Payload
 
 ```yaml
@@ -700,7 +722,7 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 
 1. **OIDC Token Request** — The action requests an OIDC token from GitHub with the `api://zekt` audience
 2. **Authenticated Request** — The token is sent to the Zekt API in the `Authorization` header
-3. **Event Distribution / Orchestration** — Zekt validates the token and either forwards your event to subscribed consumers, or dispatches the orchestration chain
+3. **Event Distribution / Orchestration** — Zekt validates the token and stores your event. Once the workflow run completes, Zekt forwards it to subscribed consumers: one event per run, the first send wins (see [One event per workflow run](#one-event-per-workflow-run)). An orchestration plan is dispatched as its service chain instead
 
 ```
 ┌─────────────────┐     OIDC Token      ┌─────────────────┐
