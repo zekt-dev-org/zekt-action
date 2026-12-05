@@ -12,6 +12,7 @@ import {
 import { submitOrchestration, getOrchestrationStatus } from './api-client.js';
 import { NON_TERMINAL_STATUSES, TERMINAL_STATUSES } from './terminal-statuses.js';
 import { OIDC_AUDIENCE, escapeHtml } from './utils.js';
+import { versionLine } from './banner.js';
 import { writeStepOutputs } from './step-outputs.js';
 
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
@@ -630,6 +631,8 @@ async function writeOrchestrationSummary(
       overview.push(['Excluded Steps', String(finalStatus.excluded_steps)]);
     }
   }
+  // The build that ran, as the log's first line says it (spec 188 Phase 3); escaped with the other cells below.
+  overview.push(['zekt-action', versionLine()]);
 
   await core.summary
     .addHeading('Zekt Orchestration')

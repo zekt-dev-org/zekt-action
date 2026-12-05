@@ -6,10 +6,13 @@
 `zektMainWeb/specs/188-version-line-and-logo/README.md` (Core commit `3f4bd0b1`, 2026-12-05). As with spec 187,
 answers and changes are made here, in place, and the plan is never copied into Core.
 
-**Status:** 🔨 **Phases 1 and 2 built for 3.8.0, not yet merged or released** (§ 9). Phase 3 is not authorised.
+**Status:** 🔨 **Phases 1 and 2 merged (#21); Phase 3 (version row only, Q4 (a)) built on a branch; all three ship
+as 3.8.0, not yet released** (§ 9).
 
 *Amended 2026-12-05 (owner decisions):* the owner answered Q1, Q2, Q3 and Q5, each with the recommended option, and
 authorised Phases 1 and 2. § 7 records the answers. Q4 (Phase 3) stays open.
+*Amended 2026-12-05 (later):* Phases 1 and 2 are merged (#21). The owner answered Q4: **(a) "Version row only"**.
+That authorises Phase 3 item 1 and drops item 2 (the logo image), so nothing in this spec needs Core.
 
 **Spec number.** 188, claimed in Core by the pointer README's commit (`3f4bd0b1`). Right before that commit, neither
 `zektMainWeb/specs` nor Core's `git log --all` had a spec above 187. Under Core's rule
@@ -178,13 +181,15 @@ The owner's question suggested `showLogo: true` inside `payload`. This spec uses
    - The URL is a constant in the code, never an input, so a caller cannot use it to put an arbitrary image in
      the summary.
    - Whether to do this, and which URL to use, is Q4.
+   - *Not built: Q4 was answered (a), version row only.*
 
 ---
 
 ## 6. Core: implications and alignment
 
 None for Phases 1 and 2: nothing that is sent changes, and Core does not read the log. Phase 3 needs Core only if the
-logo image is hosted on a Core-owned domain (Q4).
+logo image is hosted on a Core-owned domain (Q4). *Q4 was answered (a), so Core has nothing to do for this spec.
+Core's pointer folder is deleted when this spec closes.*
 
 ---
 
@@ -195,7 +200,7 @@ logo image is hosted on a Core-owned domain (Q4).
 | Q1 | Colour in the logo? | (a) none (recommended: the downloaded log stays clean); (b) ANSI orange to match `branding` | **(a) "No colour"** |
 | Q2 | Where does the version line go, given that the logo comes before it? | (a) read `show-logo` directly at the top of `run()`, so both lines come first; (b) both after `getActionInputs()` | **(a) "Very first lines"** |
 | Q3 | Add an `action-version` output? | (a) no; (b) yes, same value as `VERSION` | **(a) "No"** |
-| Q4 | Phase 3: logo image in the job summary? | (a) no, version row only; (b) yes, from a fixed URL on `www.zekt.dev` | open |
+| Q4 | Phase 3: logo image in the job summary? | (a) no, version row only; (b) yes, from a fixed URL on `www.zekt.dev` | **(a) "Version row only"** |
 | Q5 | Default of `show-logo`? | (a) `false` (recommended, R2); (b) `true`, which changes every caller's log | **(a) "false"** |
 
 ---
@@ -208,7 +213,7 @@ logo image is hosted on a Core-owned domain (Q4).
 | `src/main.ts` | 1, 2 | call the banner first in `run()` |
 | `src/utils.ts`, `src/types.ts` | 2 | ~~`show-logo` input, `showLogo` on `ActionInputs`~~ not touched: under Q2 (a) `printBanner()` reads `show-logo` itself (§ 9) |
 | `action.yml` | 2 | `show-logo` input (Q3 answered "No": no `action-version` output) |
-| `src/orchestrate.ts`, `src/main.ts` | 3 | version row in both summaries; optional image |
+| `src/orchestrate.ts`, `src/main.ts` | 3 | version row in both summaries (no image: Q4 (a)) |
 | `__tests__/banner.test.ts` (new) | 1, 2 | the tests in §§ 3.4 and 4.4 |
 | `README.md`, `CHANGELOG.md`, `package.json`, `src/version.ts`, `dist/` | release | docs, version bump, rebuilt bundle |
 
@@ -232,8 +237,20 @@ Release 3.8.0, which is the next minor after spec 187 Phase 6.
 `getActionInputs()`, so `printBanner()` reads `show-logo` itself and `ActionInputs` is unchanged. That also keeps the
 inputs object handed to `runOrchestration` byte-identical with the logo on and off.
 
+**Phase 3, built 2026-12-05** on branch `feat/188-phase-3-version-row`, from `main` at `bf03154` (Phases 1 and 2
+merged, 3.8.0 not yet tagged), so it joins 3.8.0 instead of taking a version of its own.
+
+| Item | Where | State |
+|---|---|---|
+| `zekt-action` row, last in the "Zekt Event Delivery" table, with `versionLine()`'s text, escaped | `src/main.ts` `writeJobSummary` | built |
+| The same row, last in the "Zekt Orchestration" overview, escaped with the other cells | `src/orchestrate.ts` `writeOrchestrationSummary` | built |
+| Tests: the row on both paths, `(local checkout)` without the runner variables, a ref holding `<` and `>` escaped | `__tests__/standard-path-and-shield-keys.test.ts`, `__tests__/orchestration-wait.test.ts` | pass (failed before the change) |
+| Logo image in the summary (§ 5 item 2) | none | not built: Q4 (a) |
+| Docs, bundle | `README.md` ("Version line and logo"), `CHANGELOG.md` 3.8.0, `dist/` | done |
+
 **Still to do:**
-- Merge and release 3.8.0. Moving `v3` is the owner's call (spec 187 R3).
+- Merge and release 3.8.0. Moving `v3` is the owner's call (spec 187 R3). If 3.8.0 is tagged before this branch is
+  merged, this branch takes 3.9.0 instead.
 - § 3.3: check that `GITHUB_ACTION_REF` is set for this `node24` action when it is called by tag. Run an example
   repository on `@v3` and on `@v3.8.0` after the release. `test-integration.yml` calls `./`, so it can only show
   `(local checkout)`.

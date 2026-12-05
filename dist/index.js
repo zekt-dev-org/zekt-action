@@ -32194,6 +32194,7 @@ function writeStepOutputs(steps, options) {
 
 
 
+
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
 const POLL_INTERVAL_MS = 30_000;
@@ -32673,6 +32674,8 @@ async function writeOrchestrationSummary(executionId, request, waited, finalStat
             overview.push(['Excluded Steps', String(finalStatus.excluded_steps)]);
         }
     }
+    // The build that ran, as the log's first line says it (spec 188 Phase 3); escaped with the other cells below.
+    overview.push(['zekt-action', versionLine()]);
     await summary
         .addHeading('Zekt Orchestration')
         .addTable([
@@ -32811,6 +32814,8 @@ async function writeJobSummary(inputs, run, response, shieldEnabled) {
         ['Status', response.success ? '✅ Success' : '❌ Failed'],
         ['Event ID', escapeHtml(response.eventId || 'N/A')],
         ['Consumers Notified', (response.consumersNotified || 0).toString()],
+        // The build that ran, as the log's first line says it (spec 188 Phase 3). The ref is the runner's, still escaped.
+        ['zekt-action', escapeHtml(versionLine())],
     ])
         .addRaw('<hr>')
         .addRaw('_Sent via [Zekt Action](https://github.com/zekt-dev-org/zekt-action)_')

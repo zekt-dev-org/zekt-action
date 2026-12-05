@@ -9,8 +9,10 @@ vi.mock('@actions/core', () => {
   const warnings: string[] = [];
   const outputs: Record<string, string> = {};
   const inputValues: Record<string, string> = {};
+  const tables: unknown[][] = [];
   return {
     __infos: infos,
+    __tables: tables,
     __warnings: warnings,
     __outputs: outputs,
     __inputValues: inputValues,
@@ -28,7 +30,8 @@ vi.mock('@actions/core', () => {
       addHeading: function () {
         return this;
       },
-      addTable: function () {
+      addTable: function (rows: unknown[]) {
+        tables.push(rows);
         return this;
       },
       addRaw: function () {
@@ -82,6 +85,7 @@ const core = coreModule as unknown as {
   __warnings: string[];
   __outputs: Record<string, string>;
   __inputValues: Record<string, string>;
+  __tables: unknown[][];
 };
 import * as httpModule from '@actions/http-client';
 const http = httpModule as unknown as { __post: Mock };
@@ -108,6 +112,7 @@ beforeEach(() => {
   core.__warnings.length = 0;
   for (const key of Object.keys(core.__outputs)) delete core.__outputs[key];
   for (const key of Object.keys(core.__inputValues)) delete core.__inputValues[key];
+  core.__tables.length = 0;
   http.__post.mockReset();
   apiClient.sendEvent.mockReset();
   apiClient.sendEvent.mockResolvedValue({ success: true, eventId: 'corr-0001' });
@@ -305,6 +310,26 @@ describe('banner (spec 188)', () => {
     await run();
 
     expect(core.__infos[0]).toBe(versionLine());
+  });
+
+  // Phase 3 (Q4: version row only): the job summary says which build ran, as the log's first line does.
+  it('names the version that ran as the last row of the event summary, escaped', async () => {
+    core.__inputValues['event-type'] = 'deployment';
+
+    await run();
+
+    const rows = (core.__tables[0] as string[][]).slice(1);
+    expect(rows[rows.length - 1]).toEqual(['zekt-action', versionLine()]);
+
+    core.__tables.length = 0;
+    process.env.GITHUB_ACTION_REPOSITORY = 'zekt-dev-org/zekt-action';
+    process.env.GITHUB_ACTION_REF = 'v3<img src=x>';
+    await run();
+    const tagged = (core.__tables[0] as string[][]).slice(1);
+    expect(tagged[tagged.length - 1]).toEqual([
+      'zekt-action',
+      `zekt-action ${VERSION} (zekt-dev-org/zekt-action@v3&lt;img src=x&gt;)`,
+    ]);
   });
 
   it('prints the version line even when an input then fails the step', async () => {
