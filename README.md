@@ -57,6 +57,7 @@ jobs:
 | `execution_mode` | No | `sequential` | Execution strategy; only evaluated when `orchestrate: true` |
 | `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.5 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
 | `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.3+) |
+| `mask-step-outputs` | No | `false` | With `wait: true`, mask every step output value in this job's logs (v3.6.0+). Short values are masked wherever they appear |
 | `zekt-api-url` | No | `https://fxdevzektapp.azurewebsites.net` | Zekt API URL for events and Shield keys (for testing/staging). The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
 | `orchestration-api-url` | No | `https://www.zekt.dev` | Zekt API URL for the orchestration endpoints. The same rules apply |
 
@@ -81,13 +82,37 @@ Both URL inputs receive the run's OIDC token, so from v3.5.0 the action checks t
 | `consumers-notified` | `orchestrate: false` | **Deprecated — removed in the next major version.** Zekt no longer answers a consumer count, so this is `0`. |
 | `execution_id` | `orchestrate: true` | Orchestration execution ID (e.g. `exec-{uuid}`) |
 | `execution_status` | `orchestrate: true` + `wait: true` | Terminal status: `completed` \| `failed` \| `timed_out` \| `cancelled`. Not set when the wait stopped on an unknown status or on `wait-timeout-minutes` |
-| `step_{step_id}_outputs_{field}` | `orchestrate: true` + `wait: true` | Individual step output values |
+| `step_outputs` | `orchestrate: true` + `wait: true` | **Recommended.** Every step's outputs as one JSON object, `{ "<step_id>": { "<field>": value } }`, exactly as reported. Read with `fromJSON()`. `{}` when no step reported outputs (v3.6.0+) |
+| `step_{step_id}_outputs_{field}` | `orchestrate: true` + `wait: true` | Individual step output values; objects and arrays as JSON (v3.6.0+). See [Reading step outputs](#reading-step-outputs) |
 | `step_{step_id}_status` | `orchestrate: true` + `wait: true` | Terminal status of that step: `completed` \| `excluded` \| `failed` \| `skipped` \| `timed_out` |
 | `excluded_steps` | `orchestrate: true` + `wait: true` | Number of steps excluded by their conditions. Always written — `0` when none were |
 
-> **A `step_id` may contain `_`**, which means two different steps can in principle produce the same
-> `step_{step_id}_outputs_{field}` name (step `a_outputs_b` with no outputs, and step `a` with a field `b`). That
-> ambiguity predates these outputs and `step_{step_id}_status` does not widen it; avoid `_outputs_` inside a step id.
+### Reading step outputs
+
+**Step outputs come from the service's repository, usually another account's: treat them as untrusted input.** Pass
+them to a script through `env:`, never with `${{ }}` inside `run:`:
+
+```yaml
+- name: Use step outputs
+  env:
+    SUBSCRIPTION_ID: ${{ fromJSON(steps.orch.outputs.step_outputs)['create-sub'].subscription_id }}
+  run: echo "Subscription ID: $SUBSCRIPTION_ID"
+```
+
+From v3.6.0 the per-field outputs follow these rules:
+
+- **Which fields get their own output.** A field gets `step_{step_id}_outputs_{field}` only when its name is 1–128
+  characters of `a-z A-Z 0-9 _ - .`. Any other field is skipped with a warning, and stays readable in `step_outputs`.
+- **Dotted fields.** A field such as `x.y` gets an output, which you read with bracket syntax:
+  `steps.orch.outputs['step_a_outputs_x.y']`. A `$zekt{{ steps.a.outputs.x.y }}` template cannot address it, because
+  there `.` reads a *nested* field. Templates address top-level fields named with `a-z A-Z 0-9 _ -`.
+- **Name collisions.** A `step_id` may contain `_`, so two step/field pairs can produce one name: step `a` with field
+  `b_outputs_c`, and step `a_outputs_b` with field `c`. Such a name is written for neither pair, with a warning naming
+  both. The same goes for a name the action writes itself: `step_{step_id}_status`, `execution_status`,
+  `excluded_steps`, `step_outputs`, `resumed_from` and `attempt`. `step_outputs` never collides.
+- **Values.** Objects and arrays are written as JSON, not as `[object Object]` or `1,2`.
+- **`step_outputs` size.** It is left out, with a warning, above 900 KB. GitHub allows 1 MB of outputs per job.
+- **Masking.** `mask-step-outputs: true` registers every value as a secret, so GitHub masks it in the job's logs.
 
 ---
 

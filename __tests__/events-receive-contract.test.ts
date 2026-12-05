@@ -8,8 +8,10 @@ import type { Mock } from 'vitest';
 vi.mock('@actions/core', () => {
   const outputs: Record<string, string> = {};
   const inputValues: Record<string, string> = {};
+  const tables: unknown[][] = [];
   return {
     __outputs: outputs,
+    __tables: tables,
     __inputValues: inputValues,
     info: () => undefined,
     warning: () => undefined,
@@ -25,7 +27,8 @@ vi.mock('@actions/core', () => {
       addHeading: function () {
         return this;
       },
-      addTable: function () {
+      addTable: function (rows: unknown[]) {
+        tables.push(rows);
         return this;
       },
       addRaw: function () {
@@ -58,6 +61,7 @@ import * as coreModule from '@actions/core';
 const core = coreModule as unknown as {
   __outputs: Record<string, string>;
   __inputValues: Record<string, string>;
+  __tables: unknown[][];
 };
 import * as apiClientModule from '../src/api-client';
 const apiClient = apiClientModule as unknown as {
@@ -134,5 +138,19 @@ describe('POST /api/events/receive response contract', () => {
     await runStandardPath(body);
 
     expect(core.__outputs['consumers-notified']).toBe('0');
+  });
+});
+
+describe('job summary', () => {
+  it('escapes the event type and the event id Zekt answers (review finding L9)', async () => {
+    core.__tables.length = 0;
+    core.__inputValues['event-type'] = '<img src=x onerror=alert(1)>';
+    await runStandardPath(coreResponse('<b>id</b>'));
+
+    const cells = JSON.stringify(core.__tables);
+    expect(cells).not.toContain('<img');
+    expect(cells).not.toContain('<b>');
+    expect(cells).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(cells).toContain('&lt;b&gt;id&lt;/b&gt;');
   });
 });

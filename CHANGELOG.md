@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-05
+
+**Orchestration step outputs keep honest names, and a new `step_outputs` output carries all of them** (spec 187 Phase 4). Step outputs come from the service's repository: untrusted input. Pass them to scripts through `env:`; see SECURITY.md.
+
+### Added
+- **`step_outputs` output** (with `wait: true`). Every step's outputs as one JSON object, `{ "<step_id>": { "<field>": value } }`, exactly as reported. Read it with `fromJSON()`. It is collision-free and recommended. It is `{}` when no step reported outputs, and left out, with a warning, above 900 KB.
+- **`mask-step-outputs` input** (default `false`). Registers every step output value as a secret, so GitHub masks it in the job's logs.
+
+### Changed
+- **Object and array values are written as JSON** in `step_{step_id}_outputs_{field}`. Before, they were written as `[object Object]` and `1,2`.
+- **Only valid field names get their own output.** A field gets `step_{step_id}_outputs_{field}` only when its name is 1–128 characters of `a-z A-Z 0-9 _ - .`. Any other field is skipped with a warning and stays in `step_outputs`. A dotted field is still written, readable with bracket syntax. `$zekt{{ … }}` templates cannot address it, because there `.` reads a nested field.
+- **Colliding names are written for neither pair.** Before, the later write silently replaced the earlier one. This applies to:
+  - a name two step/field pairs would share (step `a` field `b_outputs_c`, and step `a_outputs_b` field `c`); the warning names both pairs;
+  - a name the action writes itself: `step_{step_id}_status`, `execution_status`, `excluded_steps`, `step_outputs`, and `resumed_from` / `attempt`, reserved for orchestration resume.
+- **Outputs that are not a JSON object** (an array or a scalar) no longer fail the step. They are skipped with a warning and kept in `step_outputs`.
+
+### Fixed
+- **The standard-path job summary escapes HTML.** `event-type`, the repository, the workflow name and Zekt's `eventId` are now HTML-escaped there, as the orchestration summary already was.
+
 ## [3.5.0] - 2026-12-05
 
 **The API URL inputs can no longer send the OIDC token somewhere unsafe without anyone noticing** (spec 187 Phase 3). The defaults are unchanged.

@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 import { getRunContext, RunContext } from './context.js';
-import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE } from './utils.js';
+import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE, escapeHtml } from './utils.js';
 import { getConsumerKeys, encryptPayload } from './shield.js';
 import { sendEvent } from './api-client.js';
 import { runOrchestration } from './orchestrate.js';
@@ -136,16 +136,17 @@ async function writeJobSummary(
         { data: 'Property', header: true },
         { data: 'Value', header: true },
       ],
-      ['Event Type', inputs.eventType],
+      // Caller- and Zekt-supplied cells reach the summary as HTML unless escaped (escapeHtml; review finding L9).
+      ['Event Type', escapeHtml(inputs.eventType)],
       [
         'Repository',
-        run.repository,
+        escapeHtml(run.repository),
       ],
-      ['Workflow', run.workflow],
+      ['Workflow', escapeHtml(run.workflow)],
       ['Run ID', run.runId.toString()],
       ['Shield', shieldEnabled ? '🛡️ Enabled' : 'Disabled'],
       ['Status', response.success ? '✅ Success' : '❌ Failed'],
-      ['Event ID', response.eventId || 'N/A'],
+      ['Event ID', escapeHtml(response.eventId || 'N/A')],
       ['Consumers Notified', (response.consumersNotified || 0).toString()],
     ])
     .addRaw('<hr>')
