@@ -1238,7 +1238,20 @@ This section is zekt-action's; § 14 is Core's.
 | `v3.3.7` | `233bb65` | `47333114380`, success. This used Phase 0's `release.yml`: no attestation | `233bb65` |
 | `v3.3.8` | `de22d5e` | `47333191568`, success. **The first run of the hardened workflow**: every step passed, including on-`main`, version, lint/test/build, drift check and **attestation** | `de22d5e` |
 | `v3.4.0` | `7f6550d` | `47333452047`, success | `7f6550d` |
-| `v3.5.0` | `1859581` (#17, Phase 3) | `47574139841`, success, every step including attestation. Released 2026-12-05 on the owner's go-ahead in this session. **First live test of the tag ruleset:** the admin bypass allowed creating the tag, and the workflow moved the excluded `v3` | **`1859581`** |
+| `v3.5.0` | `1859581` (#17, Phase 3) | `47574139841`, success, every step including attestation. Released 2026-12-05 on the owner's go-ahead in this session. **First live test of the tag ruleset:** the admin bypass allowed creating the tag, and the workflow moved the excluded `v3` | `1859581` |
+| `v3.6.0` | `474f415` (#18, Phase 4) | `47574556781`, success. **Broken: `action.yml` does not load** (see the incident below) | `474f415` |
+| `v3.7.0` | `f7fef96` (#19, Phase 6) | `47574821433`, success. **Broken: the same `action.yml`** | `f7fef96`, then rolled back to `1859581` |
+| `v3.7.1` | `eaaf754` (#20, fix) | `47575410442`, success; attestations verify. Released on the owner's choice, "Roll back, then 3.7.1" | **`eaaf754`** |
+
+**Incident, 2026-12-05: 3.6.0 and 3.7.0 failed to load.**
+- **What happened.** Phase 4 added a `step_outputs` output description containing the literal text `${{ }}`. GitHub evaluates `${{` anywhere in `action.yml`, descriptions included, so the file failed to load with "An expression was expected" (line 103). Every run on `@v3`, `@v3.6.0` or `@v3.7.0` failed before the action started, and no request reached Zekt.
+- **How long.** About 22:02Z (`v3` → 3.6.0) to about 22:09Z (`v3` rolled back to 3.5.0, and 3.5.0 marked Latest, on the owner's choice). Then about 22:12Z, `v3` moved to 3.7.1.
+- **How it was found.** The integration test on 3.7.0 (run `47574945002`). zekt-docs also raised it independently.
+- **Why nothing caught it earlier.** CI runs the unit tests and the build, but never loads the action through GitHub's runner. The integration test does, but it runs only on demand and on a daily schedule.
+- **The fix.** 3.7.1 (#20) rewords the description and adds `__tests__/action-yml.test.ts`, which forbids `${{` in `action.yml`. Before release, the integration test on the fix branch (run `47575090050`) and on `main` (run `47575481910`) passed end to end against the new default `https://api.zekt.dev`.
+- **Proposed follow-up.** A CI job on every PR that runs `uses: ./` without `id-token: write`. It would fail fast at the OIDC step, but only after GitHub has loaded `action.yml`, so a load failure would fail the PR.
+- **Release notes.** "Release v3.6.0" and "Release v3.7.0" stay published, but are not Latest. Marking them as broken is the owner's call.
+
 
 - **"Release v3.4.0" is Latest.** `@v3` callers get 3.4.0 on their next run.
 - **Provenance is verified.** In a fresh clone of `v3.4.0`, `gh attestation verify` passes for `dist/index.js` (one attestation) and `action.yml` (two: its content is unchanged since 3.3.8). Both were signed by `release.yml@refs/tags/v3.4.0` from `7f6550d`.
@@ -1283,8 +1296,8 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 2 | 3.3.8 | `sec/187-p2` (`793f7b2`), #5 | `permissions: {}` everywhere; every action pinned to a full SHA; Dependabot; CI runs lint, test, build, the drift check and a non-blocking audit; `release.yml` refuses a tag that is off `main` or differs from `package.json`, rebuilds, checks `dist/` and attests provenance; CodeQL, Scorecard, CODEOWNERS, `.gitattributes` (LF for every file, see below); `delete-workflow-entries.ps1` retired (Q9). **Also 8.2 a**, docs only, so it ships now: the README examples pass values through `env:`, guarded by `__tests__/no-expression-in-run.test.ts` | now |
 | 5 | **3.4.0** | `sec/187-p5` (`2a97296`), #6 | `@actions/github` dropped for `src/context.ts` (A5.1, pinned by `__tests__/context.test.ts`, including its fallbacks for unset variables); ESM on `@actions/core` 3.0.1 and `@actions/http-client` 4.0.1; Jest → Vitest 5 (same tests and thresholds); ESLint 9; `npm audit` 0 for production and dev; the CI audit is required | now |
 | 3 | **3.5.0** | `sec/187-p3` (`f169995`), merged as #17 `1859581` | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | **released 3.5.0.** The fixture at `v3.5.0` is byte-identical to Core's; Core was told it can set its `copy:` row |
-| 4 | **3.6.0** | `sec/187-p4` (`fef45ac`), local | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | now: Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04) |
-| 6 | 3.7.0 | `sec/187-p6` (`df71679`), local | `zekt-api-url` defaults to `https://api.zekt.dev` | now, after 3.6.0: Core is on production with Stage 4e green on both hosts |
+| 4 | **3.6.0** | `sec/187-p4` (`fef45ac`), merged as #18 `474f415` | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | now: Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04). **Released 3.6.0, broken; working from 3.7.1** |
+| 6 | 3.7.0 | `sec/187-p6` (`df71679`), merged as #19 `f7fef96` | `zekt-api-url` defaults to `https://api.zekt.dev` | **Released 3.7.0, broken; working from 3.7.1.** The default host `api.zekt.dev` is verified end to end (run `47575481910`) |
 | 7 | — | — | Not started: Core's Shield side comes first | — |
 
 **Where the build differs from the plan text above:**
