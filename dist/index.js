@@ -31810,7 +31810,7 @@ function toPlainText(body) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.7.0';
+const VERSION = '3.7.1';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/shield.ts
