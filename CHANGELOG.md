@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-05
+
+**The log names the action version that ran, and a new `show-logo` input prints the Zekt logo** (spec 188 Phases 1 and 2). Both change only the log: nothing that is sent to Zekt changes.
+
+### Added
+- **Version line.** The first line of every run's log is `zekt-action <version> (<repository>@<ref>)`, for example `zekt-action 3.8.0 (zekt-dev-org/zekt-action@v3)`. The version is the build that ran, so a workflow pinned to `@v3` can see which release it got. With `uses: ./` the line ends in `(local checkout)`. It comes before anything that can fail, so it is in the log even when an input is invalid.
+- **`show-logo` input** (default `false`). With `'true'`, the step prints a plain-ASCII Zekt logo above the version line.
+
 ## [3.7.0] - 2026-12-05
 
 **`zekt-api-url` defaults to `https://api.zekt.dev`** (spec 187 Phase 6). The new default is Zekt's own custom domain on the same production service, and nothing else changes for callers.
