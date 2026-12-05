@@ -59,3 +59,36 @@ jobs:
       # Required since 3.4.0 (spec 187 Phase 5), which left no production advisory.
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  # GitHub loads action.yml only when a workflow runs the action, and the unit tests never do. 3.6.0 and 3.7.0 shipped an
+  # action.yml that failed to load ("An expression was expected") and every @v3 run failed (spec 187 § 15, incident).
+  # This job runs the committed action through the runner on every PR. It grants no id-token, so the action loads,
+  # starts, fails at the OIDC step without contacting Zekt, and sets status=failed. If action.yml does not load, the
+  # action never runs, status stays empty and this job fails.
+  load-action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the action without an OIDC token
+        id: action
+        continue-on-error: true
+        uses: ./
+        with:
+          event-type: 'ci-load-check'
+
+      - name: The action loaded and ran
+        env:
+          STATUS: ${{ steps.action.outputs.status }}
+        run: |
+          if [ "$STATUS" != "failed" ]; then
+            echo "::error::The action did not run (status: '$STATUS'). action.yml probably failed to load: see the previous step."
+            exit 1
+          fi
+          echo "✅ action.yml loaded; the action ran and stopped at the OIDC step, as expected without id-token"
