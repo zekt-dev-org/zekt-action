@@ -81,7 +81,9 @@ outputs:
   event-id:
     description: >
       The correlation id of the sent event — the value consumers receive as
-      zekt.correlationId. Only set when orchestrate: false.
+      zekt.correlationId. Only set when orchestrate: false. Zekt delivers one event
+      per workflow run: a later send in the same run returns the first send's
+      event-id and is not delivered.
   status:
     description: 'Status of the event submission (success/failed)'
   consumers-notified:

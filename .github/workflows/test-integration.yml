@@ -9,6 +9,11 @@ on:
 # Least privilege: nothing at workflow level; the job asks for what it needs (spec 187 Phase 2).
 permissions: {}
 
+# Zekt delivers at most one event per workflow run, and the first send wins (README, "One event per workflow run").
+# So only the first send below creates an event. The later ones check the action's handling of other payloads, and
+# that Zekt answers a second send in the same run with success and the first send's event-id: they are acknowledged,
+# not delivered.
+
 jobs:
   test-action:
     runs-on: ubuntu-latest
@@ -22,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test action with valid payload
+      - name: First send (creates the run's event)
         id: test_valid
         uses: ./
         with:
@@ -36,25 +41,30 @@ jobs:
             }
 
       # Outputs reach the script through env:, never through ${{ }} inside run: (SECURITY.md).
-      - name: Verify success output
+      - name: Verify the first send
         env:
           STATUS: ${{ steps.test_valid.outputs.status }}
           EVENT_ID: ${{ steps.test_valid.outputs.event-id }}
         run: |
           if [ "$STATUS" != "success" ]; then
-            echo "Error: Action did not succeed (status: $STATUS)"
+            echo "::error::The first send did not succeed (status: $STATUS)"
             exit 1
           fi
-          echo "✅ Action succeeded"
-          echo "Event ID: $EVENT_ID"
+          # The run's correlation id: <run id>-default, or <run id>-attempt<n>-default from the second attempt on.
+          if [ "$GITHUB_RUN_ATTEMPT" = "1" ]; then expected="${GITHUB_RUN_ID}-default"; else expected="${GITHUB_RUN_ID}-attempt${GITHUB_RUN_ATTEMPT}-default"; fi
+          if [ "$EVENT_ID" != "$expected" ]; then
+            echo "::error::event-id is '$EVENT_ID'; expected the run's correlation id '$expected'"
+            exit 1
+          fi
+          echo "✅ First send succeeded: event-id $EVENT_ID"
 
-      - name: Test with minimal payload
+      - name: Second send, minimal payload (acknowledged, not delivered)
         id: test_minimal
         uses: ./
         with:
           event-type: 'minimal-test'
 
-      - name: Test with complex payload
+      - name: Third send, nested payload (acknowledged, not delivered)
         id: test_complex
         uses: ./
         with:
@@ -71,6 +81,27 @@ jobs:
                 "commit": "${{ github.sha }}"
               }
             }
+
+      - name: Verify the later sends were de-duplicated
+        env:
+          FIRST_ID: ${{ steps.test_valid.outputs.event-id }}
+          MINIMAL_STATUS: ${{ steps.test_minimal.outputs.status }}
+          MINIMAL_ID: ${{ steps.test_minimal.outputs.event-id }}
+          COMPLEX_STATUS: ${{ steps.test_complex.outputs.status }}
+          COMPLEX_ID: ${{ steps.test_complex.outputs.event-id }}
+        run: |
+          for pair in "minimal:$MINIMAL_STATUS:$MINIMAL_ID" "complex:$COMPLEX_STATUS:$COMPLEX_ID"; do
+            name="${pair%%:*}"; rest="${pair#*:}"; status="${rest%%:*}"; id="${rest#*:}"
+            if [ "$status" != "success" ]; then
+              echo "::error::The $name send did not succeed (status: $status)"
+              exit 1
+            fi
+            if [ "$id" != "$FIRST_ID" ]; then
+              echo "::error::The $name send returned event-id '$id', not the first send's '$FIRST_ID'. Zekt no longer de-duplicates per run: update the README's 'One event per workflow run' and this test."
+              exit 1
+            fi
+          done
+          echo "✅ Later sends were acknowledged with the first send's event-id ($FIRST_ID), as documented"
 
       - name: Test with invalid JSON (should fail)
         id: test_invalid
