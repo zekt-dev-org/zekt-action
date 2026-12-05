@@ -1,0 +1,34 @@
+{
+  "description": "What every released zekt-action from 3.0.4 on calls with its inputs left unset, as the zekt-docs reference tells customers to: the OIDC audience it asks GitHub for (src/main.ts), the two host defaults (action.yml, src/utils.ts) and each call's method, path and host input (src/api-client.ts, src/shield.ts). Each entry of releases holds the host defaults from its 'from' version until the next entry's; an entry may be added before its release ships, because Core keeps a host live before the action defaults to it. Customers pin tags, so Core keeps every pair of every entry live: the route exists, and the host lets an OIDC caller without a browser session reach it. knownHosts lists every host Core serves the action on, in either environment: a URL input naming another host is not Zekt's. KP-ACTION-12; the audience is KP-AUTH-06.",
+  "oidcAudience": "api://zekt",
+  "releases": [
+    {
+      "from": "3.0.4",
+      "hosts": {
+        "zekt-api-url": "https://fxdevzektapp.azurewebsites.net",
+        "orchestration-api-url": "https://www.zekt.dev"
+      }
+    },
+    {
+      "from": "3.7.0",
+      "hosts": {
+        "zekt-api-url": "https://api.zekt.dev",
+        "orchestration-api-url": "https://www.zekt.dev"
+      }
+    }
+  ],
+  "calls": [
+    { "method": "POST", "path": "/api/events/receive", "host": "zekt-api-url" },
+    { "method": "POST", "path": "/api/shield/keys", "host": "zekt-api-url" },
+    { "method": "POST", "path": "/api/orchestration/submit", "host": "orchestration-api-url" },
+    { "method": "GET", "path": "/api/orchestration/{executionId}/status", "host": "orchestration-api-url" }
+  ],
+  "knownHosts": [
+    "www.zekt.dev",
+    "api.zekt.dev",
+    "fxdevzektapp.azurewebsites.net",
+    "staging.zekt.dev",
+    "api.staging.zekt.dev",
+    "fxstagzektapp.azurewebsites.net"
+  ]
+}

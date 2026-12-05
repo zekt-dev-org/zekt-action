@@ -76,6 +76,16 @@ Every call also carries the user agent `zekt-action/<version>` (`src/version.ts`
 request also carries the `X-GitHub-Repository` header. On the orchestration calls, Zekt requires it to equal the
 token's repository.
 
+**Where the token may go** (`src/hosts.ts`). Before anything is sent, the action checks both host inputs:
+- **Refused:**
+  - plain `http://`, except to `localhost`, `127.0.0.1` and `[::1]`;
+  - credentials, a query string or a fragment in the URL.
+- **Allowed with a warning:** a host that is not one of Zekt's. The warning names the host and says that the token is
+  sent there.
+
+Redirects can't move the token either. The HTTP client refuses an https → http redirect and drops `Authorization`
+on a redirect to another host.
+
 ## Shield (`shield: true`)
 
 **How the payload is encrypted** (`src/shield.ts`):
