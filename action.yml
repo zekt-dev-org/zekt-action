@@ -111,7 +111,7 @@ outputs:
       as the service reported them; read it with fromJSON(). Only set when orchestrate: true
       AND wait: true ("{}" when no step reported outputs; left out, with a warning, above
       900 KB). The values come from the service's repository: untrusted input. Pass them to a
-      script through env:, never with ${{ }} inside run:. Each field is also written as
+      script through env:, never as an expression inside run:. Each field is also written as
       step_<step_id>_outputs_<field> when its name is 1-128 characters of a-z A-Z 0-9 _ - .
       and no other step/field pair or output of this action has that name (v3.6.0+).
 
