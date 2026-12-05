@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Version row in the job summary.** The table under "Zekt Event Delivery" and under "Zekt Orchestration" ends in a `zekt-action` row with the same text as the version line 3.8.0 added to the log, for example `zekt-action 3.9.0 (zekt-dev-org/zekt-action@v3)`.
 
+## [3.8.1] - 2026-12-05
+
+### Fixed
+- **The `status` output is `failed` when the step fails.** It was documented as `success/failed`, but was left unset on failure. Now a failure on either path sets it to `failed` before the step fails, so a caller using `continue-on-error` can branch on it.
+
+### Changed
+- **CI loads the action through GitHub's runner on every pull request.** A new `load-action` job in `build.yml` runs `uses: ./` without `id-token`. The action loads, fails at the OIDC step without contacting Zekt, and sets `status: failed`. If `action.yml` doesn't load, `status` stays empty and the job fails. This would have caught 3.6.0 and 3.7.0 before release.
+
 ## [3.8.0] - 2026-12-05
 
 **The log names the action version that ran, and a new `show-logo` input prints the Zekt logo** (spec 188 Phases 1 and 2). Both change only the log: nothing that is sent to Zekt changes.

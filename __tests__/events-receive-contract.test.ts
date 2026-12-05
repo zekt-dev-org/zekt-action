@@ -141,6 +141,21 @@ describe('POST /api/events/receive response contract', () => {
   });
 });
 
+describe('status on failure', () => {
+  it('sets status to failed when the send fails, and still fails the step', async () => {
+    apiClient.sendEvent.mockRejectedValue(new Error('Failed to send event (HTTP 500): boom'));
+    await expect(run()).rejects.toThrow(/HTTP 500/);
+    expect(core.__outputs['status']).toBe('failed');
+  });
+
+  it('sets status to failed when the payload is not JSON, before anything is sent', async () => {
+    core.__inputValues['payload'] = '{not json';
+    await expect(run()).rejects.toThrow(/Invalid JSON payload/);
+    expect(core.__outputs['status']).toBe('failed');
+    expect(apiClient.sendEvent).not.toHaveBeenCalled();
+  });
+});
+
 describe('job summary', () => {
   it('escapes the event type and the event id Zekt answers (review finding L9)', async () => {
     core.__tables.length = 0;
