@@ -2,14 +2,15 @@
 
 **Spec ID:** 188-version-line-and-logo
 **Created:** 2026-12-05
-**Source of truth:** this file, in `zekt-dev-org/zekt-action`.
+**Source of truth:** this file, in `zekt-dev-org/zekt-action`. Core links to it with the pointer README
+`zektMainWeb/specs/188-version-line-and-logo/README.md` (Core commit `3f4bd0b1`, 2026-12-05). As with spec 187,
+answers and changes are made here, in place, and the plan is never copied into Core.
 
 **Status:** 📝 **Draft for discussion.** Nothing is built and nothing is authorised.
 
-**Spec number.** 188 is not claimed yet. On 2026-12-05 the highest number in `zektMainWeb/specs` and in Core's
-`git log --all` was 187. Under Core's rule (`zektMainWeb/docs/working-in-this-repo.md`, "The committed claim wins"),
-the number belongs to this spec only once a pointer README for it is committed in Core, as spec 187 did. Check again
-right before that commit.
+**Spec number.** 188, claimed in Core by the pointer README's commit (`3f4bd0b1`). Right before that commit, neither
+`zektMainWeb/specs` nor Core's `git log --all` had a spec above 187. Under Core's rule
+(`zektMainWeb/docs/working-in-this-repo.md`, "The committed claim wins"), that commit is the claim.
 
 ---
 
