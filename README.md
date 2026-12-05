@@ -60,6 +60,7 @@ jobs:
 | `mask-step-outputs` | No | `false` | With `wait: true`, mask every step output value in this job's logs (v3.6.0+). Short values are masked wherever they appear |
 | `zekt-api-url` | No | `https://api.zekt.dev` | Zekt API URL for events and Shield keys. Before v3.7.0 the default was `https://fxdevzektapp.azurewebsites.net`, the same Zekt service, which keeps working when set explicitly. The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
 | `orchestration-api-url` | No | `https://www.zekt.dev` | Zekt API URL for the orchestration endpoints. The same rules apply |
+| `show-logo` | No | `false` | Print the Zekt logo at the top of the step's log (v3.8.0+). Display only: nothing that is sent changes. See [Version line and logo](#version-line-and-logo) |
 
 ### API URL rules
 
@@ -222,6 +223,35 @@ Use `continue-on-error` with the `status` output to react to a failed delivery w
 - name: Handle failure
   if: steps.zekt.outputs.status != 'success'
   run: echo "Event delivery failed!"
+```
+
+### Version line and logo
+
+From v3.8.0, the first line of the step's log names the action version that ran and the ref the workflow used. With
+`@v3`, the ref alone does not say which release ran, because `v3` moves with every release:
+
+```
+zekt-action 3.8.0 (zekt-dev-org/zekt-action@v3)
+```
+
+When the action runs from a local checkout (`uses: ./`), the line ends in `(local checkout)` instead.
+
+Set `show-logo: 'true'` to print the Zekt logo above that line. It only changes the log:
+
+```yaml
+- uses: zekt-dev-org/zekt-action@v3
+  with:
+    event-type: 'deployment'
+    show-logo: 'true'
+```
+
+```
+ _____ _____ _  _______
+|__  /| ____| |/ /_   _|
+  / / |  _| | ' /  | |
+ / /_ | |___| . \  | |
+/____||_____|_|\_\ |_|
+zekt-action 3.8.0 (zekt-dev-org/zekt-action@v3)
 ```
 
 ---

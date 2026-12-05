@@ -71,6 +71,8 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { run } from '../src/main';
+import { LOGO } from '../src/banner';
+import { VERSION } from '../src/version';
 import { getConsumerKeys } from '../src/shield';
 import { EventRequest, ShieldEnvelope } from '../src/types';
 
@@ -284,5 +286,92 @@ describe('Shield on an orchestration step-output report', () => {
     await run();
 
     expect(shieldWarnings()).toHaveLength(0);
+  });
+});
+
+// Spec 188: the logo and the version line are display only. Whether the logo is on must change nothing that is sent.
+describe('banner (spec 188)', () => {
+  const versionLine = (): string => `zekt-action ${VERSION} (local checkout)`;
+
+  // In CI these tests run in a `run:` step; clear the action variables so the line is the same everywhere.
+  beforeEach(() => {
+    delete process.env.GITHUB_ACTION_REPOSITORY;
+    delete process.env.GITHUB_ACTION_REF;
+  });
+
+  it('prints the version line first, on the event path', async () => {
+    core.__inputValues['event-type'] = 'deployment';
+
+    await run();
+
+    expect(core.__infos[0]).toBe(versionLine());
+  });
+
+  it('prints the version line even when an input then fails the step', async () => {
+    await expect(run()).rejects.toThrow(/"event-type" input is required/);
+
+    expect(core.__infos[0]).toBe(versionLine());
+  });
+
+  it('prints the logo above the version line, on the orchestration path too', async () => {
+    core.__inputValues['orchestrate'] = 'true';
+    core.__inputValues['payload'] = '{"services":[]}';
+    core.__inputValues['show-logo'] = 'true';
+
+    await run();
+
+    expect(core.__infos.slice(0, LOGO.length + 1)).toEqual([...LOGO, versionLine()]);
+  });
+
+  /** Runs the step once with show-logo off and once with it on, and returns what each run handed on. */
+  async function bothWays(inputs: Record<string, string>, handedOn: () => unknown[][]): Promise<unknown[][][]> {
+    const runs: unknown[][][] = [];
+    // The event carries a timestamp; hold the clock still so the two runs can only differ by the logo.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-05T12:00:00.000Z'));
+    try {
+      for (const showLogo of ['false', 'true']) {
+        for (const key of Object.keys(core.__inputValues)) delete core.__inputValues[key];
+        Object.assign(core.__inputValues, inputs, { 'show-logo': showLogo });
+        apiClient.sendEvent.mockClear();
+        orchestrate.runOrchestration.mockClear();
+        http.__post.mockClear();
+        await run();
+        runs.push(structuredClone(handedOn()));
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    return runs;
+  }
+
+  it('sends the same event with the logo on and off', async () => {
+    const [off, on] = await bothWays(
+      { 'event-type': 'deployment', payload: '{"version":"1.2.3"}' },
+      () => apiClient.sendEvent.mock.calls
+    );
+    expect(off).toHaveLength(1);
+    expect(on).toEqual(off);
+  });
+
+  it('asks for the same Shield keys with the logo on and off', async () => {
+    http.__post.mockResolvedValue(
+      httpResponse(200, JSON.stringify({ keys: [{ consumerId: 'cust-000003', publicKey: spkiPublicKey() }] }))
+    );
+    const [off, on] = await bothWays(
+      { 'event-type': 'deployment', payload: '{"version":"1.2.3"}', shield: 'true' },
+      () => http.__post.mock.calls
+    );
+    expect(off).toHaveLength(1);
+    expect(on).toEqual(off);
+  });
+
+  it('hands the same inputs to the orchestration with the logo on and off', async () => {
+    const [off, on] = await bothWays(
+      { orchestrate: 'true', payload: '{"services":[]}' },
+      () => orchestrate.runOrchestration.mock.calls
+    );
+    expect(off).toHaveLength(1);
+    expect(on).toEqual(off);
   });
 });

@@ -6,7 +6,10 @@
 `zektMainWeb/specs/188-version-line-and-logo/README.md` (Core commit `3f4bd0b1`, 2026-12-05). As with spec 187,
 answers and changes are made here, in place, and the plan is never copied into Core.
 
-**Status:** 📝 **Draft for discussion.** Nothing is built and nothing is authorised.
+**Status:** 🔨 **Phases 1 and 2 built for 3.8.0, not yet merged or released** (§ 9). Phase 3 is not authorised.
+
+*Amended 2026-12-05 (owner decisions):* the owner answered Q1, Q2, Q3 and Q5, each with the recommended option, and
+authorised Phases 1 and 2. § 7 records the answers. Q4 (Phase 3) stays open.
 
 **Spec number.** 188, claimed in Core by the pointer README's commit (`3f4bd0b1`). Right before that commit, neither
 `zektMainWeb/specs` nor Core's `git log --all` had a spec above 187. Under Core's rule
@@ -187,13 +190,13 @@ logo image is hosted on a Core-owned domain (Q4).
 
 ## 7. Open questions
 
-| # | Question | Options |
-|---|---|---|
-| Q1 | Colour in the logo? | (a) none (recommended: the downloaded log stays clean); (b) ANSI orange to match `branding` |
-| Q2 | Where does the version line go, given that the logo comes before it? | (a) read `show-logo` directly at the top of `run()`, so both lines come first; (b) both after `getActionInputs()` |
-| Q3 | Add an `action-version` output? | (a) no; (b) yes, same value as `VERSION` |
-| Q4 | Phase 3: logo image in the job summary? | (a) no, version row only; (b) yes, from a fixed URL on `www.zekt.dev` |
-| Q5 | Default of `show-logo`? | (a) `false` (recommended, R2); (b) `true`, which changes every caller's log |
+| # | Question | Options | Answer (owner, 2026-12-05) |
+|---|---|---|---|
+| Q1 | Colour in the logo? | (a) none (recommended: the downloaded log stays clean); (b) ANSI orange to match `branding` | **(a) "No colour"** |
+| Q2 | Where does the version line go, given that the logo comes before it? | (a) read `show-logo` directly at the top of `run()`, so both lines come first; (b) both after `getActionInputs()` | **(a) "Very first lines"** |
+| Q3 | Add an `action-version` output? | (a) no; (b) yes, same value as `VERSION` | **(a) "No"** |
+| Q4 | Phase 3: logo image in the job summary? | (a) no, version row only; (b) yes, from a fixed URL on `www.zekt.dev` | open |
+| Q5 | Default of `show-logo`? | (a) `false` (recommended, R2); (b) `true`, which changes every caller's log | **(a) "false"** |
 
 ---
 
@@ -203,8 +206,34 @@ logo image is hosted on a Core-owned domain (Q4).
 |---|---|---|
 | `src/banner.ts` (new) | 1, 2 | `versionLine(env)`, logo lines, `printBanner(showLogo)` |
 | `src/main.ts` | 1, 2 | call the banner first in `run()` |
-| `src/utils.ts`, `src/types.ts` | 2 | `show-logo` input, `showLogo` on `ActionInputs` |
-| `action.yml` | 2 (and Q3) | `show-logo` input; optional `action-version` output |
+| `src/utils.ts`, `src/types.ts` | 2 | ~~`show-logo` input, `showLogo` on `ActionInputs`~~ not touched: under Q2 (a) `printBanner()` reads `show-logo` itself (§ 9) |
+| `action.yml` | 2 | `show-logo` input (Q3 answered "No": no `action-version` output) |
 | `src/orchestrate.ts`, `src/main.ts` | 3 | version row in both summaries; optional image |
 | `__tests__/banner.test.ts` (new) | 1, 2 | the tests in §§ 3.4 and 4.4 |
 | `README.md`, `CHANGELOG.md`, `package.json`, `src/version.ts`, `dist/` | release | docs, version bump, rebuilt bundle |
+
+---
+
+## 9. Progress
+
+**Phases 1 and 2, built 2026-12-05** on branch `feat/188-version-line-and-logo`, from `main` at `f7fef96` (3.7.0).
+Release 3.8.0, which is the next minor after spec 187 Phase 6.
+
+| Item | Where | State |
+|---|---|---|
+| Version line, first in every run, before `getActionInputs()` | `src/banner.ts` `versionLine()`, `printBanner()`; `src/main.ts` | built |
+| `show-logo` input, default `false`, plain ASCII, no colour | `action.yml`; `src/banner.ts` `LOGO` | built |
+| Control characters stripped from `GITHUB_ACTION_REPOSITORY` and `GITHUB_ACTION_REF`, so the line cannot split (R188-1) | `src/banner.ts` | built |
+| Unit tests (§§ 3.4, 4.4) | `__tests__/banner.test.ts` | pass; `banner.ts` 100 % lines, branches and functions |
+| Run-level tests: version line first on both paths and before an input error; event, Shield keys request and orchestration inputs identical with the logo on and off | `__tests__/standard-path-and-shield-keys.test.ts` | pass |
+| Docs, version bump, bundle | `README.md` (input row, "Version line and logo"), `CHANGELOG.md` 3.8.0, `package.json`, `package-lock.json`, `src/version.ts`, `dist/` | done; two builds give identical `dist/index.js` |
+
+**One change from § 4.2.** Items 2 and 3 put `showLogo` on `ActionInputs`. Under Q2 (a) the banner runs before
+`getActionInputs()`, so `printBanner()` reads `show-logo` itself and `ActionInputs` is unchanged. That also keeps the
+inputs object handed to `runOrchestration` byte-identical with the logo on and off.
+
+**Still to do:**
+- Merge and release 3.8.0. Moving `v3` is the owner's call (spec 187 R3).
+- § 3.3: check that `GITHUB_ACTION_REF` is set for this `node24` action when it is called by tag. Run an example
+  repository on `@v3` and on `@v3.8.0` after the release. `test-integration.yml` calls `./`, so it can only show
+  `(local checkout)`.
