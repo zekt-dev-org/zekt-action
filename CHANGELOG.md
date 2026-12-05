@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.5.0] - 2026-12-04
+## [3.5.0] - 2026-12-05
 
 **The API URL inputs can no longer send the OIDC token somewhere unsafe without anyone noticing** (spec 187 Phase 3). The defaults are unchanged.
 
@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **The known hosts and the defaults are pinned to Zekt Core's contract fixture.** `__tests__/fixtures/zekt-action-endpoints.json` is a byte-for-byte copy of Core's. Tests check that `src/hosts.ts`, `src/utils.ts` and `action.yml` agree with its `knownHosts` and with the `releases` entry covering this version.
+- **A rethrown error now carries the original as its `cause`.** This covers an invalid JSON payload, an invalid orchestration plan, a failed OIDC re-mint, an invalid Shield keys answer and a failed Shield key wrap. The messages are unchanged.
+- **Development tooling.** ESLint 10 with `@eslint/js` 10, TypeScript 6.0.3, `@types/node` 26, `@vercel/ncc` 0.45 (which rebuilt `dist/`) and Prettier 3.10. Dependabot skips TypeScript 6.1 and later until `typescript-eslint` supports it.
+
+### Documentation
+- **One event per workflow run.** Zekt delivers at most one event per workflow run, and the first send wins. A later send in the same run is answered with success and the first send's `event-id`, but is not delivered. The README (new section "One event per workflow run", and "How It Works"), SECURITY.md and the `event-id` output's description now say so. The behaviour is Zekt Core's, by design (KP-CORR-01), not new; it was not documented.
+- **The integration test asserts it.** It used to count three sends in one run as three successes, although Zekt delivered only the first. It now checks that the first send's `event-id` is the run's correlation id, and that the later sends return that same `event-id`.
 
 ## [3.4.0] - 2026-12-04
 
