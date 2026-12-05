@@ -1249,7 +1249,14 @@ This section is zekt-action's; § 14 is Core's.
 - **How it was found.** The integration test on 3.7.0 (run `47574945002`). zekt-docs also raised it independently.
 - **Why nothing caught it earlier.** CI runs the unit tests and the build, but never loads the action through GitHub's runner. The integration test does, but it runs only on demand and on a daily schedule.
 - **The fix.** 3.7.1 (#20) rewords the description and adds `__tests__/action-yml.test.ts`, which forbids `${{` in `action.yml`. Before release, the integration test on the fix branch (run `47575090050`) and on `main` (run `47575481910`) passed end to end against the new default `https://api.zekt.dev`.
-- **Proposed follow-up.** A CI job on every PR that runs `uses: ./` without `id-token: write`. It would fail fast at the OIDC step, but only after GitHub has loaded `action.yml`, so a load failure would fail the PR.
+- **Follow-up, built on the owner's go-ahead:** [#22](https://github.com/zekt-dev-org/zekt-action/pull/22), as 3.8.1. Open; all checks pass; not merged.
+  - **A new `load-action` job in `build.yml`** runs `uses: ./` without `id-token`. The action loads, fails at the OIDC step without contacting Zekt, and sets `status: failed`. If `action.yml` doesn't load, `status` stays empty and the job fails.
+  - **To make that signal exist,** `run()` now sets the documented `status` output to `failed` on any failure. It was left unset before. Tests cover a failed send and an invalid payload.
+  - **Proven on a throw-away draft PR (#23, closed, branch deleted).** It put the 3.6.0 bug back (`${{ }}` in a description). `load-action` failed with "The action did not run (status: ''). action.yml probably failed to load" (run `47576970729`), and the `action-yml` unit test failed too.
+  - **Renumbered from 3.7.2 to 3.8.1.** Another session's spec 188 work (#21, 3.8.0: version line and `show-logo`) was released while #22 was open. #22 now has `main` merged in: 260 tests pass, and `dist/` is rebuilt.
+  - **Still open, the owner's calls:**
+    - merging #22 and releasing 3.8.1;
+    - adding `load-action` to the `main` ruleset's required checks.
 - **Release notes.** "Release v3.6.0" and "Release v3.7.0" stay published, but are not Latest. Marking them as broken is the owner's call.
 
 
