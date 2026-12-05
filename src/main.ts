@@ -1,4 +1,5 @@
 import * as core from '@actions/core';
+import { printBanner } from './banner.js';
 import { getRunContext, RunContext } from './context.js';
 import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE, escapeHtml } from './utils.js';
 import { getConsumerKeys, encryptPayload } from './shield.js';
@@ -8,6 +9,9 @@ import { ActionInputs, EventRequest, ShieldEnvelope, EventResponse } from './typ
 
 export async function run(): Promise<void> {
   try {
+    // 0. The logo (show-logo) and the version that ran, before anything that can fail (spec 188)
+    printBanner();
+
     // 1. Get inputs
     const inputs = getActionInputs();
     const run = getRunContext();
