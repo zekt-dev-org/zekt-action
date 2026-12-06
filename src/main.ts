@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import { printBanner } from './banner.js';
+import { printBanner, versionLine } from './banner.js';
 import { getRunContext, RunContext } from './context.js';
 import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE, escapeHtml } from './utils.js';
 import { getConsumerKeys, encryptPayload } from './shield.js';
@@ -155,6 +155,8 @@ async function writeJobSummary(
       ['Status', response.success ? '✅ Success' : '❌ Failed'],
       ['Event ID', escapeHtml(response.eventId || 'N/A')],
       ['Consumers Notified', (response.consumersNotified || 0).toString()],
+      // The build that ran, as the log's first line says it (spec 188 Phase 3). The ref is the runner's, still escaped.
+      ['zekt-action', escapeHtml(versionLine())],
     ])
     .addRaw('<hr>')
     .addRaw(

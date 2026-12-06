@@ -5,6 +5,6 @@
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-export const VERSION = '3.8.1';
+export const VERSION = '3.8.2';
 
 export const USER_AGENT = `zekt-action/${VERSION}`;

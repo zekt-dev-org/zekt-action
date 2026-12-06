@@ -77,6 +77,7 @@ import {
 } from '../src/orchestrate';
 import { ActionInputs } from '../src/types';
 import { getActionInputs } from '../src/utils';
+import { VERSION } from '../src/version';
 
 const plan = {
   default_service_owner: 'o',
@@ -328,5 +329,42 @@ describe('the OIDC token during a long wait', () => {
 
     expect(String(err)).toMatch(/Could not mint a fresh OIDC token/);
     expect(String(err)).toMatch(/not cancelled/);
+  });
+});
+
+// spec 188 Phase 3 (Q4: version row only): the summary says which build ran, as the log's first line does.
+describe('the version row in the orchestration summary', () => {
+  const saved = { repository: process.env.GITHUB_ACTION_REPOSITORY, ref: process.env.GITHUB_ACTION_REF };
+  afterEach(() => {
+    for (const [key, value] of [
+      ['GITHUB_ACTION_REPOSITORY', saved.repository],
+      ['GITHUB_ACTION_REF', saved.ref],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it('names the version that ran and the ref the caller used, as its last overview row', async () => {
+    process.env.GITHUB_ACTION_REPOSITORY = 'zekt-dev-org/zekt-action';
+    process.env.GITHUB_ACTION_REF = 'v3';
+    await runOrchestration(inputs(undefined, false), 'token');
+
+    expect(overview()['zekt-action']).toBe(`zekt-action ${VERSION} (zekt-dev-org/zekt-action@v3)`);
+    const rows = (core.__tables[0] as string[][]).slice(1);
+    expect(rows[rows.length - 1][0]).toBe('zekt-action');
+  });
+
+  it('says local checkout without the runner variables, and escapes what it prints', async () => {
+    delete process.env.GITHUB_ACTION_REPOSITORY;
+    delete process.env.GITHUB_ACTION_REF;
+    await runOrchestration(inputs(undefined, false), 'token');
+    expect(overview()['zekt-action']).toBe(`zekt-action ${VERSION} (local checkout)`);
+
+    core.__tables.length = 0;
+    process.env.GITHUB_ACTION_REPOSITORY = 'zekt-dev-org/zekt-action';
+    process.env.GITHUB_ACTION_REF = 'v3<img src=x>';
+    await runOrchestration(inputs(undefined, false), 'token');
+    expect(overview()['zekt-action']).toBe(`zekt-action ${VERSION} (zekt-dev-org/zekt-action@v3&lt;img src=x&gt;)`);
   });
 });

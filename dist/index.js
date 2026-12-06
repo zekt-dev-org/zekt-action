@@ -31618,7 +31618,7 @@ function getIDToken(aud) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.8.1';
+const VERSION = '3.8.2';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/banner.ts
@@ -31630,6 +31630,9 @@ const USER_AGENT = `zekt-action/${VERSION}`;
  * orchestration plan itself under `orchestrate: true` (spec 188 § 4.1).
  *
  * No line printed here may start with `::`, which the runner reads as a workflow command (spec 188 R188-1).
+ *
+ * Spec 188 is closed; its plan, which the section numbers here refer to, is in git history:
+ * `git show 7500a7f:specs/188-version-line-and-logo/plan.md`.
  */
 
 
@@ -32194,6 +32197,7 @@ function writeStepOutputs(steps, options) {
 
 
 
+
 const STEP_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const SERVICE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/;
 const POLL_INTERVAL_MS = 30_000;
@@ -32673,6 +32677,8 @@ async function writeOrchestrationSummary(executionId, request, waited, finalStat
             overview.push(['Excluded Steps', String(finalStatus.excluded_steps)]);
         }
     }
+    // The build that ran, as the log's first line says it (spec 188 Phase 3); escaped with the other cells below.
+    overview.push(['zekt-action', versionLine()]);
     await summary
         .addHeading('Zekt Orchestration')
         .addTable([
@@ -32814,6 +32820,8 @@ async function writeJobSummary(inputs, run, response, shieldEnabled) {
         ['Status', response.success ? '✅ Success' : '❌ Failed'],
         ['Event ID', escapeHtml(response.eventId || 'N/A')],
         ['Consumers Notified', (response.consumersNotified || 0).toString()],
+        // The build that ran, as the log's first line says it (spec 188 Phase 3). The ref is the runner's, still escaped.
+        ['zekt-action', escapeHtml(versionLine())],
     ])
         .addRaw('<hr>')
         .addRaw('_Sent via [Zekt Action](https://github.com/zekt-dev-org/zekt-action)_')
