@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-06
+
+**Housekeeping: two closed specs leave the repository** (specs 113 and 162). Nothing the action does or sends to Zekt changes.
+
+### Changed
+- **Request schemas moved to `schemas/`.** `submit-orchestration-request.schema.json` and `register-run-extension.schema.json` were under `specs/113-true-github-orchestration/schemas/`; they describe the wire format rather than a plan, so they now sit at the top level with a `schemas/README.md` saying what each describes. Their `$id` URLs are unchanged.
+
+### Removed
+- **Spec 113's zekt-action brief** (`specs/113-true-github-orchestration/zekt-action-v3-brief.md`). Every step it asked for shipped between 3.0.0 and 3.2.0, and Core closed spec 113 on 2026-10-06. The text is in git history at `1d8132d`.
+- **Spec 162's pointer** (`specs/162-orchestration-step-conditions/README.md`). Spec 162 shipped in 3.3.0 and Core closed it on 2026-11-10; its rules are in Core's `docs/decisions/orchestration.md`, "Step conditions". The text is in git history at `25cd5bc`.
+
 ## [3.8.2] - 2026-12-06
 
 **The job summary names the action version that ran** (spec 188 Phase 3). It changes only the summary: nothing that is sent to Zekt changes.
