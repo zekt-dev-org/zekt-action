@@ -7,12 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.9.0] - 2026-12-06
+## [3.8.2] - 2026-12-06
 
 **The job summary names the action version that ran** (spec 188 Phase 3). It changes only the summary: nothing that is sent to Zekt changes.
 
 ### Added
-- **Version row in the job summary.** The table under "Zekt Event Delivery" and under "Zekt Orchestration" ends in a `zekt-action` row with the same text as the version line 3.8.0 added to the log, for example `zekt-action 3.9.0 (zekt-dev-org/zekt-action@v3)`.
+- **Version row in the job summary.** The table under "Zekt Event Delivery" and under "Zekt Orchestration" ends in a `zekt-action` row with the same text as the version line 3.8.0 added to the log, for example `zekt-action 3.8.2 (zekt-dev-org/zekt-action@v3)`.
 
 ## [3.8.1] - 2026-12-05
 

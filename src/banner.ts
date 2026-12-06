@@ -6,6 +6,9 @@
  * orchestration plan itself under `orchestrate: true` (spec 188 § 4.1).
  *
  * No line printed here may start with `::`, which the runner reads as a workflow command (spec 188 R188-1).
+ *
+ * Spec 188 is closed; its plan, which the section numbers here refer to, is in git history:
+ * `git show 7500a7f:specs/188-version-line-and-logo/plan.md`.
  */
 import * as core from '@actions/core';
 import { VERSION } from './version.js';

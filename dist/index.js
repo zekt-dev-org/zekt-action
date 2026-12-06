@@ -31618,7 +31618,7 @@ function getIDToken(aud) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.9.0';
+const VERSION = '3.8.2';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/banner.ts
@@ -31630,6 +31630,9 @@ const USER_AGENT = `zekt-action/${VERSION}`;
  * orchestration plan itself under `orchestrate: true` (spec 188 § 4.1).
  *
  * No line printed here may start with `::`, which the runner reads as a workflow command (spec 188 R188-1).
+ *
+ * Spec 188 is closed; its plan, which the section numbers here refer to, is in git history:
+ * `git show 7500a7f:specs/188-version-line-and-logo/plan.md`.
  */
 
 
