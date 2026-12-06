@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 // Spec 162 — orchestration step conditions (ZA1–ZA8).
-// The agreed brief is zektMainWeb/specs/162-orchestration-step-conditions/plan.md § 3.7;
-// specs/162-orchestration-step-conditions/README.md in this repo points at it.
+// Spec 162 is closed. Its rules are in Core's docs/decisions/orchestration.md, "Step conditions";
+// this repo's pointer is in git history (25cd5bc:specs/162-orchestration-step-conditions/README.md).
 
 // Mock @actions/core — capture info/warning/error, outputs and the summary tables.
 vi.mock('@actions/core', () => {
