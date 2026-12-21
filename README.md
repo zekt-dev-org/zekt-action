@@ -11,7 +11,8 @@ whose subscription you have approved.
 - **You approve who receives it.** Nobody gets your events until you accept their subscription.
 - **A message with context.** Attach a JSON payload, such as a version or an environment.
 - **Multi-step orchestration.** Call several services in order and use one step's outputs in the next.
-- **Optional end-to-end encryption.** With Shield, only the subscribers can read the payload. Zekt can't.
+- **Optional end-to-end encryption.** With the Shield add-on, your workflow encrypts the payload for the subscribers who
+  have uploaded a public key. Zekt passes on the ciphertext and never holds their private keys.
 
 ## Before you start
 
@@ -23,6 +24,10 @@ The action is free and open source. It needs the Zekt service, which is paid: se
    [what the App can access, and why](https://zekt-dev-org.github.io/zekt-docs/security/github-access/).
 2. [Allow the workflow and publish a service](https://zekt-dev-org.github.io/zekt-docs/provider/workflows-and-services/)
    that others can subscribe to.
+
+Each subscriber needs Zekt too: an account, and the receiving repository
+[enabled as a consumer](https://zekt-dev-org.github.io/zekt-docs/consumer/enable-repository/). They then
+[request access](https://zekt-dev-org.github.io/zekt-docs/consumer/request-access/) to your service, and you approve it.
 
 If you only trigger workflows inside your own organization, a GitHub App of your own is often enough.
 [See how the options compare](https://www.zekt.dev/zekt-vs-alternatives.html).
@@ -59,7 +64,8 @@ jobs:
             }
 ```
 
-**2. A subscriber's workflow starts, in its own repository.** It needs no Zekt action.
+**2. A subscriber's workflow starts, in its own repository.** It needs no Zekt action and no token. The workflow file
+must be on the repository's default branch.
 
 ```yaml
 name: React to a deployment
@@ -76,7 +82,7 @@ jobs:
         run: echo "Version $VERSION was deployed"
 ```
 
-Zekt delivers one event per workflow run, after the run has finished. See
+Zekt delivers one event per workflow run, after the run has finished, whether the run succeeded or failed. See
 [One event per workflow run](#one-event-per-workflow-run).
 
 ## Inputs
