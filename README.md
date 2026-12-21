@@ -2,29 +2,44 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Send workflow events to the Zekt broker for distribution to consumers — or submit a multi-step **orchestration plan** and let Zekt drive the entire service chain. **No secrets required** — uses GitHub's built-in OIDC for authentication.
+Let a GitHub workflow in one organization start workflows in others. This action sends an event, with a message of your
+choice, to [Zekt](https://www.zekt.dev). When your workflow run finishes, Zekt delivers the event to every repository
+whose subscription you have approved.
 
-## Features
+- **No secrets to store.** The action signs in with GitHub OIDC. You give no other organization a token, and need none
+  from them.
+- **You approve who receives it.** Nobody gets your events until you accept their subscription.
+- **A message with context.** Attach a JSON payload, such as a version or an environment.
+- **Multi-step orchestration.** Call several services in order and use one step's outputs in the next.
+- **Optional end-to-end encryption.** With Shield, only the subscribers can read the payload. Zekt can't.
 
-- 🔐 **Zero Secrets** — No API keys or tokens to configure
-- 🚀 **Simple Integration** — Just 1 required input for standard use
-- ✅ **Automatic Authentication** — Uses GitHub OIDC tokens
-- 🎼 **Orchestration** — Submit multi-step service chains in a single call (v3.0.0+)
-- 🛡️ **Shield Encryption** — Optional end-to-end payload encryption (v2.0.2+)
-- 📋 **Job Summary** — Writes delivery status to workflow summary
-- 📤 **Rich Context** — Automatically includes workflow metadata
+## Before you start
+
+The action is free and open source. It needs the Zekt service, which is paid: see
+[pricing](https://www.zekt.dev/zekt-pricing.html).
+
+1. [Enable your repository](https://zekt-dev-org.github.io/zekt-docs/provider/enable-repository/) in Zekt as a provider.
+   This installs the Zekt GitHub App on it. See
+   [what the App can access, and why](https://zekt-dev-org.github.io/zekt-docs/security/github-access/).
+2. [Allow the workflow and publish a service](https://zekt-dev-org.github.io/zekt-docs/provider/workflows-and-services/)
+   that others can subscribe to.
+
+If you only trigger workflows inside your own organization, a GitHub App of your own is often enough.
+[See how the options compare](https://www.zekt.dev/zekt-vs-alternatives.html).
 
 ## Quick Start
 
+**1. Send an event from your workflow.** The job needs `permissions: id-token: write`.
+
 ```yaml
-name: Deploy Pipeline
+name: Deploy
 on: [push]
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     permissions:
-      id-token: write   # Required for OIDC authentication
+      id-token: write   # lets the action sign in to Zekt with GitHub OIDC
       contents: read
 
     steps:
@@ -44,7 +59,25 @@ jobs:
             }
 ```
 
-> ⚠️ **Important:** `permissions: id-token: write` is required for OIDC authentication to work.
+**2. A subscriber's workflow starts, in its own repository.** It needs no Zekt action.
+
+```yaml
+name: React to a deployment
+on:
+  repository_dispatch:
+    types: [deployment-complete]
+
+jobs:
+  react:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          VERSION: ${{ github.event.client_payload.zekt.payload.version }}
+        run: echo "Version $VERSION was deployed"
+```
+
+Zekt delivers one event per workflow run, after the run has finished. See
+[One event per workflow run](#one-event-per-workflow-run).
 
 ## Inputs
 
@@ -774,7 +807,7 @@ The `zekt-action` report step at the end is identical in both cases — it silen
 ## Requirements
 
 - **Permissions:** `id-token: write` must be set in your workflow
-- **Repository:** Must be enabled in the Zekt platform
+- **Zekt:** a Zekt account, and the repository enabled in it. See [Before you start](#before-you-start)
 
 ## Security
 

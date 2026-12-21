@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.1] - 2026-12-21
+
+**The text for GitHub Marketplace.** Nothing the action does or sends to Zekt changes.
+
+### Changed
+- **`action.yml`'s description** says what the action is for, in fewer than the 125 characters the Marketplace shows.
+- **The README** opens with what the action does, what you need first, and how a subscriber receives the event.
+
 ## [3.9.0] - 2026-12-06
 
 **Housekeeping: two closed specs leave the repository** (specs 113 and 162). Nothing the action does or sends to Zekt changes.

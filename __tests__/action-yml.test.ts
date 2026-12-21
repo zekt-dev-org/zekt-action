@@ -11,4 +11,12 @@ describe('action.yml', () => {
     const lines = yml.split(/\r?\n/).flatMap((line, i) => (line.includes('${{') ? [`${i + 1}: ${line.trim()}`] : []));
     expect(lines).toEqual([]);
   });
+
+  // GitHub Marketplace refuses a longer description when the owner publishes a release, after the tag exists.
+  it('has a description short enough for GitHub Marketplace', () => {
+    const yml = fs.readFileSync(path.join(__dirname, '..', 'action.yml'), 'utf-8');
+    const description = /^description: '(.*)'$/m.exec(yml)?.[1] ?? '';
+    expect(description).not.toBe('');
+    expect(description.length).toBeLessThan(125);
+  });
 });
