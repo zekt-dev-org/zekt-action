@@ -246,6 +246,17 @@ or send each from its own workflow run:
 
 > 🛡️ **Shield** encrypts the payload so only subscribed consumers with registered keys can decrypt it.
 
+From v3.9.2, the log names the key used for each consumer:
+
+```text
+✅ Wrapped AES key for consumer: cust-000003
+🔑 Key fingerprint for cust-000003: SHA256:E7:B4:38:6E:…
+```
+
+The consumer sees the same fingerprint on its Shield page in Zekt. If the two differ, the payload was not encrypted for
+the key that page shows. A consumer key that is not an SPKI RSA public key of at least 2048 bits fails the step, and
+nothing is sent.
+
 ### Error Handling
 
 Use `continue-on-error` with the `status` output to react to a failed delivery without failing the job:

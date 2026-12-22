@@ -7,7 +7,9 @@
 owner). This is the reverse of spec 162, whose source of truth lives in Core. Answers and changes are made here, in
 place, and the plan is never copied into Core.
 
-**Status:** 📝 **Draft for discussion.** Nothing is built and nothing is authorised.
+**Status:** 🚧 **In progress** (*amended 2026-12-22; this line used to say "Draft for discussion. Nothing is built and
+nothing is authorised"*). Phases 0–6 are released and on production. Phase 7a is built as 3.9.2 and not merged (§ 15).
+Phases 7b and 7c are not started.
 - § 2 sets the rules every phase follows.
 - § 3 fixes the version scheme.
 - §§ 4–11 hold one phase per finding.
@@ -61,9 +63,9 @@ implementation risk, so the easy, contained wins ship first.
 | 4 | **SEC-2** Remote step outputs flow into the caller's workflow unchecked | High | 🟡 Medium | charset agreement, status-500 fix; docs in zekt-docs | 3.5.0 |
 | 5 | **SEC-7** Vulnerable transitive dependencies in the shipped bundle | Medium | 🟡 Medium | none | 3.6.0 |
 | 6 | **SEC-1** Default API host is a `*.azurewebsites.net` name (severity revised, § 10) | ~~High~~ Medium | 🟠 Medium–High | fixture, KP-ACTION-12, smoke check, cert alert | 3.7.0 |
-| 7a | **SEC-5** Shield: defence in depth inside the action | Medium | 🟢 Low | read-only count + fingerprint robustness | 3.8.0 |
-| 7b | **SEC-5** Shield: opt-in pinning of consumer key fingerprints | Medium | 🟡 Medium | contract (keys response) | 3.9.0 |
-| 7c | **SEC-5** Shield: envelope v2 with authenticated context (AAD) | Medium | 🔴 High | contract + consumer recipe | 3.10.0 |
+| 7a | **SEC-5** Shield: defence in depth inside the action | Medium | 🟢 Low | read-only count + fingerprint robustness | ~~3.8.0~~ **3.9.2** (§ 3) |
+| 7b | **SEC-5** Shield: opt-in pinning of consumer key fingerprints | Medium | 🟡 Medium | contract (keys response) | ~~3.9.0~~ next PATCH when it ships (§ 3) |
+| 7c | **SEC-5** Shield: envelope v2 with authenticated context (AAD) | Medium | 🔴 High | contract + consumer recipe | ~~3.10.0~~ next PATCH when it ships (§ 3) |
 
 Phases 1, 2 and 3 do not depend on one another and can run in parallel. Phases 4, 6, 7b and 7c are gated on Core
 (§ 12). Low findings from the review are listed in Appendix A, together with the phase that absorbs each one.
@@ -154,6 +156,13 @@ to two digits.
   MINOR.
 - **Never compare versions as strings.** As strings, `"3.10.0" < "3.9.0"`. Code, scripts and docs compare the
   numeric parts. Range notation in docs, such as "`@v3.0.0` – `@v3.3.4`", is for human readers only.
+
+*Amended 2026-12-22 (owner decision):* **releases raise only PATCH for now.** In the owner's words: "bump version to
+3.9.2 <-- keep using "build" version incraments for now, not minor versions".
+- **Phase 7a is 3.9.2,** not 3.8.0. Spec 188 and later work had already used 3.8.0 to 3.9.1.
+- **Phases 7b and 7c** take the next PATCH at the time they ship, not 3.9.0 and 3.10.0. Where §§ 11.2–11.4 still name
+  3.8.0, 3.9.0 or 3.10.0 for a phase, read it this way.
+- The format and ranges above are unchanged.
 
 **What already handles two-digit numbers** (checked 2026-12-04):
 
@@ -915,7 +924,7 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
 
 ### 11.2 Phase 7a — Defence in depth inside the action
 
-**Risk:** 🟢 Low. **Effort:** S. **Core work:** one confirmation. **Release:** 3.8.0.
+**Risk:** 🟢 Low. **Effort:** S. **Core work:** one confirmation. **Release:** ~~3.8.0~~ **3.9.2** (§ 3, amended 2026-12-22).
 
 **Resolution:**
 1. **Load each key properly, without accepting new formats.** The key must still be an SPKI PEM
@@ -1185,7 +1194,9 @@ built and where it is.
 
 The owner asked for few pushes, to save runner minutes. So "committed" here does not mean "pushed".
 
-**Scope:** Phases 1–6. Phase 7 (Shield) is excluded on the owner's instruction (2026-12-04).
+**Scope:** Phases 1–6. Phase 7 (Shield) is excluded on the owner's instruction (2026-12-04). *Amended 2026-12-22:* Core
+has since built A7.1 and A7.4. Those two rows were written by the zekt-action session that built 7a, from facts Core's
+session gave it for this section.
 
 | Row | What Core did | Core commit | State |
 |---|---|---|---|
@@ -1199,6 +1210,8 @@ The owner asked for few pushes, to save runner minutes. So "committed" here does
 | A6.3 | Deploy **Stage 4e**, before Stage 4d, so a failing staging run is never recorded and cannot be promoted. It posts each `zekt-api-url` call, with no token, to the Function App's machine hostname and its custom hostname, and passes only on Core's 401 `application/json` with `{ error }`; EasyAuth's 401 is HTML. `tests/zekt-action-live-routes.test.mjs` keeps its paths equal to the fixture's. **Read live on 2026-12-04:** all eight pairs (two environments, two hosts, two paths) answer Core's 401 JSON. The same script fails on a gated path. Gate condition: green on a production deploy | `22c9e3b9` | on production; Stage 4e green on both hosts (staging run `47358398379`, production run `47361010209`) |
 | A6.5 | No code needed: `AppRequests.Url` carries the host (read 2026-12-04: 30 days, 508 `EventReceiver` 200s, all on `fxdevzektapp`). The KQL is a Core pending check, triggered by the 3.7.0 release | `8222325a` | on production |
 | A6.7 | Owner chose "Availability test". Production's monitoring module gets an App Insights standard availability test on `https://<functionAppCustomHostname>/api/health`: every 15 minutes from one location; it fails on a non-200 or on a certificate with fewer than 14 days left. A metric alert pushes through the existing action group. About $1.70 a month; staging has no alerts. `functionAppCustomHostname` is now a template key. Bicep compiles; `tests/zekt-action-live-routes.test.mjs` pins the wiring | `02b6671a` | on production; web test and alert exist |
+| A7.1 | The fingerprint is computed over the **parsed** key's SPKI DER, no longer over the pasted text; a valid key keeps its fingerprint. `Contracts/shield-envelope.json` gains the top-level `fingerprints` example, and both sides are tested against it (`KP-SHIELD-02`). **Stored keys, counted read-only on production 2026-12-22 10:23Z:** 1 account with a Shield key, an SPKI RSA key of at least 2048 bits; 0 PKCS#1; 0 unreadable. Nobody has to re-upload | `468317a8` | pushed, not deployed (2026-12-22) |
+| A7.4 | Only the `owner` role may upload, replace or delete the key: Core has no account role "admin". Every active member is notified, and the audit entry names the member who acted | `ccc131d1` | pushed, not deployed (2026-12-22) |
 
 **Where this stands (2026-12-04).** Core's side of Phases 1–6 is built and committed on zektMainWeb's local `main`, `61de5a49` … `02b6671a`, pushed to `origin/main` on 2026-12-04, and **on production since 2026-12-04 15:05Z** (promoted `8bb4f39c`, run `47361010209`). Full suites green: node 1,246; .NET 8,439. Every mutation tagged on the touched properties went red: KP-ACTION-12 (5), KP-ORCH-02 (5), KP-ORCH-06 (2).
 
@@ -1307,7 +1320,22 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 3 | **3.5.0** | `sec/187-p3` (`f169995`), merged as #17 `1859581` | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | **released 3.5.0.** The fixture at `v3.5.0` is byte-identical to Core's; Core was told it can set its `copy:` row |
 | 4 | **3.6.0** | `sec/187-p4` (`fef45ac`), merged as #18 `474f415` | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | now: Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04). **Released 3.6.0, broken; working from 3.7.1** |
 | 6 | 3.7.0 | `sec/187-p6` (`df71679`), merged as #19 `f7fef96` | `zekt-api-url` defaults to `https://api.zekt.dev` | **Released 3.7.0, broken; working from 3.7.1.** The default host `api.zekt.dev` is verified end to end (run `47575481910`) |
-| 7 | — | — | Not started: Core's Shield side comes first | — |
+| 7a | **3.9.2** | `claude/sec-187-p7a-c2ff3a`, cut from `efacebd` (3.9.1) | Keys parsed and checked, fingerprints logged, the key request on the shared client. See "Phase 7a" below | **Not merged. Waits for Core `468317a8` on production (R3)** |
+| 7b, 7c | — | — | Not started | — |
+
+**Phase 7a, built 2026-12-22 (3.9.2).** Draft pull request [#32](https://github.com/zekt-dev-org/zekt-action/pull/32), opened on the owner's go-ahead. Not merged or released.
+- **Key check** (`loadConsumerKey` in `src/shield.ts`). Only the `BEGIN PUBLIC KEY` block is handed to `createPublicKey`; then the key must be RSA with at least 2048 bits. Every refusal names the consumer and says what to upload.
+  - **`type: 'spki'` does not refuse PKCS#1.** Node ignores `type` for PEM input: on the whole text it accepts a PKCS#1 key, and even derives a public key from a private one. A test records this.
+  - The old search for the words "BEGIN PUBLIC KEY" is not enough beside the parse either: a PKCS#1 key with those words in front of it would pass. Extracting the block refuses it.
+- **Fingerprint.** Logged per consumer, after "Wrapped AES key for consumer". `__tests__/fixtures/shield-envelope.json` is Core's `468317a8` byte for byte, and the logged value equals its `fingerprints`.
+- **Key request.** `getConsumerKeys` uses `makeClient` and `extractErrorMessage` from `src/api-client.ts`.
+  - **What is sent is unchanged.** The shared headers would have added `x-github-repository`. Core ignores it on this call (Appendix A, L10) and SECURITY.md says it is not sent, so it stays out.
+  - **The 200-character cap is applied by `getConsumerKeys`,** because `extractErrorMessage` returns a JSON body's own message at full length. The debug line that logged 500 characters of any body now runs only after a success.
+- **Token.** The lines went in Phase 1. A test now runs the whole step with a 3,719-character token and finds no 8-character part of it, and not its length, in any log line.
+- **SECURITY.md** now says only an owner can change a consumer's key (A7.4). That is true once `ccc131d1` is on production. It is an ancestor of `468317a8`, so R3's gate covers it.
+- **Each test of a changed behaviour was seen to fail** with that change taken out, one at a time, and against the 3.9.1 sources where the behaviour is new.
+- **Not verified:** CI on GitHub, and a real Shield run: `shield/keys` has still not been exercised against Zekt (below).
+- **When this reaches `main`:** Core removes `awaiting` for `shield-envelope.json` in `tests/contract-fixture-copies.test.mjs` (its `docs/pending-checks.md`).
 
 **Where the build differs from the plan text above:**
 - **Known hosts.** § 7.2 item 7 says the list is "read from" the fixture. A test fixture is not in the bundle, so the list lives in `src/hosts.ts`, and a test requires it to equal the fixture's `knownHosts`. There is still one source of truth, enforced by the test.

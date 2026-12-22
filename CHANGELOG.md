@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.2] - 2026-12-22
+
+**With `shield: true`, the action checks each consumer's public key and names it in the log** (spec 187 Phase 7a). What is sent to Zekt does not change.
+
+### Added
+- **Each consumer's key fingerprint in the log.** After "Wrapped AES key for consumer", the log has a line `Key fingerprint for cust-…: SHA256:AB:CD:…`. It is the fingerprint Zekt's Shield page shows that consumer, so the two of you can compare them.
+
+### Changed
+- **Each key is parsed before it is used.** It must be an SPKI public key (`-----BEGIN PUBLIC KEY-----`) holding an RSA key of at least 2048 bits, which is what Zekt accepts at upload. Any other key fails the step, naming the consumer and what they must upload. Before, the action only looked for the words "BEGIN PUBLIC KEY", and would have encrypted for a shorter RSA key.
+- **A failed Shield key request reports Zekt's own error message** instead of the raw response body. The log and the error hold at most 200 characters of it, with debug logging on too.
+
 ## [3.9.1] - 2026-12-21
 
 **The text for GitHub Marketplace.** Nothing the action does or sends to Zekt changes.

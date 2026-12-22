@@ -60,7 +60,9 @@ vi.mock('@actions/http-client', () => {
   };
 });
 
-vi.mock('../src/api-client', () => ({
+// Only sendEvent is replaced: the Shield key request runs on this module's own client and error handling.
+vi.mock('../src/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/api-client')>()),
   sendEvent: vi.fn(),
 }));
 
