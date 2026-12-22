@@ -1,5 +1,5 @@
 name: 'Zekt Event Action'
-description: 'Send workflow events to Zekt broker for distribution to consumers. No secrets required - uses GitHub OIDC for authentication.'
+description: 'Start GitHub workflows in other organizations with an event and a message. No secrets to store: it uses GitHub OIDC.'
 author: 'zekt-dev-org'
 
 branding:
