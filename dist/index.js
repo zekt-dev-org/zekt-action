@@ -31618,7 +31618,7 @@ function getIDToken(aud) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.9.2';
+const VERSION = '3.9.3';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// CONCATENATED MODULE: ./src/banner.ts
@@ -31692,6 +31692,66 @@ function getRunContext(env = process.env) {
     };
 }
 
+;// CONCATENATED MODULE: ./src/shield-pins.ts
+
+/** One pin: the consumer's Zekt customer id, and a fingerprint as Zekt shows it and the log prints it. */
+const PIN = /^(cust-\d{6,})\s*=\s*SHA256:((?:[0-9A-F]{2}:){31}[0-9A-F]{2})$/i;
+/**
+ * Reads `shield-key-pins`: one `cust-<id>=SHA256:AB:CD:…` per line, blank lines ignored. Undefined when it holds none.
+ *
+ * A line it cannot read fails the step. Skipping it would leave that consumer unpinned while the caller believes
+ * otherwise.
+ */
+function parseShieldKeyPins(input) {
+    const pins = new Map();
+    input.split(/\r?\n/).forEach((raw, index) => {
+        const line = raw.trim();
+        if (!line)
+            return;
+        const match = PIN.exec(line);
+        if (!match) {
+            throw new Error(`"shield-key-pins" line ${index + 1} is not a pin: "${line.slice(0, 120)}". ` +
+                'Write one per line as cust-<id>=SHA256:AB:CD:… with all 32 bytes of the fingerprint.');
+        }
+        const consumerId = match[1].toLowerCase();
+        const fingerprint = `SHA256:${match[2].toUpperCase()}`;
+        const earlier = pins.get(consumerId);
+        if (earlier && earlier !== fingerprint) {
+            throw new Error(`"shield-key-pins" has two different pins for ${consumerId}. Keep one.`);
+        }
+        pins.set(consumerId, fingerprint);
+    });
+    return pins.size > 0 ? pins : undefined;
+}
+/**
+ * Fails when any key is not the one pinned for its consumer. `keys` is every key received, with the fingerprint the
+ * action computed from it, never the one Zekt stated: a pin guards against the party that serves the keys.
+ *
+ * Only warned about, because the caller's list of subscribers may be older than Zekt's: a consumer without a pin, and a
+ * pin whose consumer got no key.
+ */
+function checkShieldKeyPins(keys, pins) {
+    const wrong = keys.filter(({ consumerId, fingerprint }) => pins.has(consumerId) && pins.get(consumerId) !== fingerprint);
+    if (wrong.length > 0) {
+        throw new Error(wrong
+            .map(({ consumerId, fingerprint }) => `The Shield key of ${consumerId} is not the pinned one: pinned ${pins.get(consumerId)}, received ${fingerprint}.`)
+            .join(' ') +
+            ' Nothing was sent. If the consumer replaced its key, confirm the new fingerprint with them, then update shield-key-pins.');
+    }
+    const received = new Set(keys.map(({ consumerId }) => consumerId));
+    for (const consumerId of received) {
+        if (!pins.has(consumerId)) {
+            warning(`shield-key-pins has no pin for ${consumerId}: the payload is encrypted for it with a key nobody checked.`);
+        }
+    }
+    for (const consumerId of pins.keys()) {
+        if (!received.has(consumerId)) {
+            warning(`shield-key-pins has a pin for ${consumerId}, but Zekt returned no key for it: it is not subscribed to this ` +
+                'workflow, or has no Shield key. Remove the pin if it is out of date.');
+        }
+    }
+}
+
 ;// CONCATENATED MODULE: ./src/hosts.ts
 
 /**
@@ -31759,6 +31819,7 @@ function validateApiUrl(input, raw) {
 
 
 
+
 /** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
 const OIDC_AUDIENCE = 'api://zekt';
 /**
@@ -31775,6 +31836,7 @@ function getActionInputs() {
     const waitInput = getInput('wait', { required: false });
     const waitTimeoutMinutes = getInput('wait-timeout-minutes', { required: false });
     const maskStepOutputs = getInput('mask-step-outputs', { required: false }) === 'true';
+    const shieldKeyPins = parseShieldKeyPins(getInput('shield-key-pins', { required: false }) || '');
     const shield = shieldInput === 'true';
     const orchestrate = orchestrateInput === 'true';
     const wait = waitInput === 'true';
@@ -31784,6 +31846,7 @@ function getActionInputs() {
         zektApiUrl,
         orchestrationApiUrl,
         shield,
+        shieldKeyPins,
         orchestrate,
         executionMode,
         wait,
@@ -31958,6 +32021,7 @@ async function getOrchestrationStatus(apiUrl, oidcToken, repository, executionId
 
 
 
+
 /** At most this much of an error body is logged or thrown: enough to diagnose, never a whole page (spec 187, L8). */
 const MAX_ERROR_BODY_CHARS = 200;
 /** The floor Core enforces on upload (KP-SHIELD-01). */
@@ -32052,12 +32116,25 @@ function keyFingerprint(key) {
  * Encrypt payload using hybrid encryption:
  *   1. AES-256-GCM encrypts the payload once (no size ceiling).
  *   2. RSA-OAEP-SHA256 wraps the 32-byte AES key for each consumer.
+ * Every key is checked first: its format and size, Zekt's fingerprint against the action's own, and the caller's pins.
  * Fails fast on any key it refuses and any per-consumer wrap failure — partial encryption would
  * leave some consumers unable to decrypt.
  */
-async function encryptPayload(payload, consumerKeys) {
+async function encryptPayload(payload, consumerKeys, pins) {
     if (!consumerKeys || consumerKeys.length === 0) {
         throw new Error('No consumer keys provided for encryption');
+    }
+    const keys = consumerKeys.map((consumerKey) => {
+        const key = loadConsumerKey(consumerKey);
+        const fingerprint = keyFingerprint(key);
+        const { consumerId, fingerprint: stated } = consumerKey;
+        if (stated && stated !== fingerprint) {
+            throw new Error(`Failed to encrypt for ${consumerId}: Zekt says its key's fingerprint is ${stated}, but the key it sent has ${fingerprint}.`);
+        }
+        return { consumerId, key, fingerprint };
+    });
+    if (pins) {
+        checkShieldKeyPins(keys, pins);
     }
     const payloadJson = JSON.stringify(payload);
     const payloadBuffer = Buffer.from(payloadJson, 'utf-8');
@@ -32071,9 +32148,7 @@ async function encryptPayload(payload, consumerKeys) {
     const authTag = cipher.getAuthTag();
     // 3. RSA-OAEP-SHA256 wrap the AES key per consumer
     const recipients = {};
-    for (const consumerKey of consumerKeys) {
-        const { consumerId } = consumerKey;
-        const key = loadConsumerKey(consumerKey);
+    for (const { consumerId, key, fingerprint } of keys) {
         try {
             const wrapped = external_crypto_namespaceObject.publicEncrypt({
                 key,
@@ -32082,7 +32157,7 @@ async function encryptPayload(payload, consumerKeys) {
             }, aesKey);
             recipients[consumerId] = wrapped.toString('base64');
             info(`   ✅ Wrapped AES key for consumer: ${consumerId}`);
-            info(`   🔑 Key fingerprint for ${consumerId}: ${keyFingerprint(key)}`);
+            info(`   🔑 Key fingerprint for ${consumerId}: ${fingerprint}${pins?.has(consumerId) ? ' (pinned)' : ''}`);
         }
         catch (error) {
             throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`, { cause: error });
@@ -32758,6 +32833,11 @@ async function run() {
         const inputs = getActionInputs();
         const run = getRunContext();
         info(`Orchestrate: ${inputs.orchestrate}`);
+        // Whoever pins keys expects encryption, and neither of these paths encrypts.
+        if (inputs.shieldKeyPins && (inputs.orchestrate || !inputs.shield)) {
+            warning(`shield-key-pins is ignored ${inputs.orchestrate ? 'with orchestrate: true' : 'without shield: true'}: ` +
+                'the payload is not encrypted and no key is checked.');
+        }
         // 2. Get OIDC token (used by both paths)
         const oidcToken = await getIDToken(OIDC_AUDIENCE);
         setSecret(oidcToken);
@@ -32811,7 +32891,7 @@ async function run() {
                 throw new Error('Shield encryption requested but no consumers have uploaded a public key. ' +
                     'Upload consumer public keys in the Zekt dashboard (Settings > Shield/Consumer Keys) before enabling Shield.');
             }
-            finalPayload = await encryptPayload(payloadObject, consumerKeys);
+            finalPayload = await encryptPayload(payloadObject, consumerKeys, inputs.shieldKeyPins);
             info('✅ Payload encrypted successfully');
         }
         // 5. Build event request

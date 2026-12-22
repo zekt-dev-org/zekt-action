@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.3] - 2026-12-22
+
+**With `shield: true`, you can pin the consumer keys you accept** (spec 187 Phase 7b). Without the new input, nothing changes in what the action encrypts or sends.
+
+### Added
+- **`shield-key-pins` input.** One `cust-<id>=SHA256:AB:CD:…` per line. If a pinned consumer's key has another fingerprint, the step fails before anything is sent, naming the consumer and both fingerprints. A consumer without a pin, and a pin whose consumer has no key, give a warning. The log marks a key that matched its pin with `(pinned)`.
+- **A cross-check of each key's fingerprint.** Zekt now states each key's fingerprint beside the key. If it differs from the one the action computes, the step fails, with or without pins. The action never uses Zekt's value as the key's fingerprint.
+
 ## [3.9.2] - 2026-12-22
 
 **With `shield: true`, the action checks each consumer's public key and names it in the log** (spec 187 Phase 7a). What is sent to Zekt does not change.

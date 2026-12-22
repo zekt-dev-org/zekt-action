@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import * as core from '@actions/core';
+import { checkShieldKeyPins, ShieldKeyPins } from './shield-pins.js';
 import { bearerHeaders, extractErrorMessage, makeClient } from './api-client.js';
 import {
   ConsumerKey,
@@ -130,15 +131,32 @@ function keyFingerprint(key: crypto.KeyObject): string {
  * Encrypt payload using hybrid encryption:
  *   1. AES-256-GCM encrypts the payload once (no size ceiling).
  *   2. RSA-OAEP-SHA256 wraps the 32-byte AES key for each consumer.
+ * Every key is checked first: its format and size, Zekt's fingerprint against the action's own, and the caller's pins.
  * Fails fast on any key it refuses and any per-consumer wrap failure — partial encryption would
  * leave some consumers unable to decrypt.
  */
 export async function encryptPayload(
   payload: unknown,
-  consumerKeys: ConsumerKey[]
+  consumerKeys: ConsumerKey[],
+  pins?: ShieldKeyPins
 ): Promise<ShieldEnvelope> {
   if (!consumerKeys || consumerKeys.length === 0) {
     throw new Error('No consumer keys provided for encryption');
+  }
+
+  const keys = consumerKeys.map((consumerKey) => {
+    const key = loadConsumerKey(consumerKey);
+    const fingerprint = keyFingerprint(key);
+    const { consumerId, fingerprint: stated } = consumerKey;
+    if (stated && stated !== fingerprint) {
+      throw new Error(
+        `Failed to encrypt for ${consumerId}: Zekt says its key's fingerprint is ${stated}, but the key it sent has ${fingerprint}.`
+      );
+    }
+    return { consumerId, key, fingerprint };
+  });
+  if (pins) {
+    checkShieldKeyPins(keys, pins);
   }
 
   const payloadJson = JSON.stringify(payload);
@@ -157,9 +175,7 @@ export async function encryptPayload(
 
   // 3. RSA-OAEP-SHA256 wrap the AES key per consumer
   const recipients: Record<string, string> = {};
-  for (const consumerKey of consumerKeys) {
-    const { consumerId } = consumerKey;
-    const key = loadConsumerKey(consumerKey);
+  for (const { consumerId, key, fingerprint } of keys) {
     try {
       const wrapped = crypto.publicEncrypt(
         {
@@ -171,7 +187,7 @@ export async function encryptPayload(
       );
       recipients[consumerId] = wrapped.toString('base64');
       core.info(`   ✅ Wrapped AES key for consumer: ${consumerId}`);
-      core.info(`   🔑 Key fingerprint for ${consumerId}: ${keyFingerprint(key)}`);
+      core.info(`   🔑 Key fingerprint for ${consumerId}: ${fingerprint}${pins?.has(consumerId) ? ' (pinned)' : ''}`);
     } catch (error: any) {
       throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`, { cause: error });
     }

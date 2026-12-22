@@ -72,7 +72,7 @@ describe('Shield envelope contract', () => {
     expect(consumerId).toMatch(new RegExp(fixture.recipientKeyPattern));
     // The fixture's subscriberKeys is the POST /api/shield/keys body getConsumerKeys parses.
     const fromCore: ConsumerKey = fixture.subscriberKeys.keys[0];
-    expect(Object.keys(fromCore).sort()).toEqual(['consumerId', 'publicKey']);
+    expect(Object.keys(fromCore).sort()).toEqual(['consumerId', 'fingerprint', 'publicKey', 'uploadedAt']);
     expect(fromCore.consumerId).toBe(consumerId);
   });
 
