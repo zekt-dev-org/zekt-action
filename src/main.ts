@@ -17,6 +17,14 @@ export async function run(): Promise<void> {
     const run = getRunContext();
     core.info(`Orchestrate: ${inputs.orchestrate}`);
 
+    // Whoever pins keys expects encryption, and neither of these paths encrypts.
+    if (inputs.shieldKeyPins && (inputs.orchestrate || !inputs.shield)) {
+      core.warning(
+        `shield-key-pins is ignored ${inputs.orchestrate ? 'with orchestrate: true' : 'without shield: true'}: ` +
+          'the payload is not encrypted and no key is checked.'
+      );
+    }
+
     // 2. Get OIDC token (used by both paths)
     const oidcToken = await core.getIDToken(OIDC_AUDIENCE);
     core.setSecret(oidcToken);
@@ -89,7 +97,7 @@ export async function run(): Promise<void> {
         );
       }
 
-      finalPayload = await encryptPayload(payloadObject, consumerKeys);
+      finalPayload = await encryptPayload(payloadObject, consumerKeys, inputs.shieldKeyPins);
       core.info('✅ Payload encrypted successfully');
     }
 

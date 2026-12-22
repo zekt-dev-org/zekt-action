@@ -32,6 +32,13 @@ inputs:
       warn in that case. Shield does not cover step outputs.
     required: false
     default: 'false'
+  shield-key-pins:
+    description: >
+      With shield: true, the consumer keys you accept (v3.9.3+): one per line, as
+      cust-000003=SHA256:AB:CD:… with the whole fingerprint the consumer gave you. A consumer
+      whose key has another fingerprint fails the step before anything is sent. A consumer
+      without a pin, and a pin whose consumer has no key, only warn. Unset: no key is pinned.
+    required: false
   orchestration-api-url:
     description: >
       Zekt API URL for orchestration endpoints (defaults to https://www.zekt.dev). The run's OIDC

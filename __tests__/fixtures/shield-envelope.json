@@ -1,5 +1,5 @@
 {
-  "description": "The Shield wire contract between zekt-action and Core. zekt-action posts the envelope as the event payload; Core detects it by its type, forwards it unchanged as client_payload.zekt.payload, and never reads the other fields. Each recipient key is the Zekt customer id that POST /api/shield/keys returns as consumerId. The values are illustrative: the wrapped key was made for the public key below, whose private half is not kept. fingerprints names each public key as both sides compute it: SHA256: and upper-case hex, two digits per byte separated by colons, over the DER of the key's SubjectPublicKeyInfo. zekt-action keeps a byte-identical copy in __tests__/fixtures/. KP-SHIELD-02.",
+  "description": "The Shield wire contract between zekt-action and Core. zekt-action posts the envelope as the event payload; Core detects it by its type, forwards it unchanged as client_payload.zekt.payload, and never reads the other fields. Each recipient key is the Zekt customer id that POST /api/shield/keys returns as consumerId. The values are illustrative: the wrapped key was made for the public key below, whose private half is not kept. fingerprints names each public key as both sides compute it: SHA256: and upper-case hex, two digits per byte separated by colons, over the DER of the key's SubjectPublicKeyInfo. In subscriberKeys, fingerprint is Core's own computation of the same name, for zekt-action to check its own against, and is left out for a stored key Core cannot read; uploadedAt is when the consumer last uploaded the key. zekt-action keeps a byte-identical copy in __tests__/fixtures/. KP-SHIELD-02.",
   "type": "zekt-shield-envelope",
   "fields": ["type", "iv", "authTag", "ciphertext", "recipients"],
   "recipientKeyPattern": "^cust-\\d{6,}$",
@@ -16,7 +16,9 @@
     "keys": [
       {
         "consumerId": "cust-000003",
-        "publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmIQnmyrNQOpIhCnlpTGN\n80cyzWAGqnUyJipnL+LaFJLmGTYCXTGbAVgWsD3I2kwrGmDPjDfEQXLbp8gFSUzt\nHwb8T/oZbfbMGE2XgVJquKD/PDBqENrvTWxY1Fbqyfd4ah7dEU0Ac7Hgl1Czqg15\navbE382/9HuBhWK4yOlZmFHA4oEfYtRTZxLhZLAL+cpJWpWOt7Tz+R5iOU7BJY6y\niBcV96cdsea4CBCZEO9jTxFB7SsdcdKao5v9i3cpzETla+WnBRqsd8+QXnONcAzR\nz65k3g2njfdilh+nKHhtmm53KA2Q2QQ3cpfCG/XSXXgBuNorBSaXzra5efph83d8\njQIDAQAB\n-----END PUBLIC KEY-----\n"
+        "publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmIQnmyrNQOpIhCnlpTGN\n80cyzWAGqnUyJipnL+LaFJLmGTYCXTGbAVgWsD3I2kwrGmDPjDfEQXLbp8gFSUzt\nHwb8T/oZbfbMGE2XgVJquKD/PDBqENrvTWxY1Fbqyfd4ah7dEU0Ac7Hgl1Czqg15\navbE382/9HuBhWK4yOlZmFHA4oEfYtRTZxLhZLAL+cpJWpWOt7Tz+R5iOU7BJY6y\niBcV96cdsea4CBCZEO9jTxFB7SsdcdKao5v9i3cpzETla+WnBRqsd8+QXnONcAzR\nz65k3g2njfdilh+nKHhtmm53KA2Q2QQ3cpfCG/XSXXgBuNorBSaXzra5efph83d8\njQIDAQAB\n-----END PUBLIC KEY-----\n",
+        "fingerprint": "SHA256:E7:B4:38:6E:06:3E:72:7C:42:6B:70:FB:02:93:54:F2:5A:2B:AA:37:50:C5:45:34:38:E5:81:EB:AA:E0:8C:84",
+        "uploadedAt": "2026-11-27T09:00:00Z"
       }
     ]
   },

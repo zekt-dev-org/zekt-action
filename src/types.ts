@@ -1,3 +1,5 @@
+import type { ShieldKeyPins } from './shield-pins.js';
+
 // ============================================================================
 // Action Inputs
 // ============================================================================
@@ -13,6 +15,8 @@ export interface ActionInputs {
   wait: boolean;
   /** The raw `wait-timeout-minutes` input; read only under `wait: true` (see parseWaitTimeoutMinutes). */
   waitTimeoutMinutes?: string;
+  /** `shield-key-pins`, parsed; undefined when unset (spec 187 Phase 7b). */
+  shieldKeyPins?: ShieldKeyPins;
   /** `mask-step-outputs`: register every step output value as a secret before writing it (spec 187 Phase 4). */
   maskStepOutputs?: boolean;
 }
@@ -28,6 +32,10 @@ export interface ShieldKeysRequest {
 export interface ConsumerKey {
   consumerId: string;
   publicKey: string; // PEM format
+  /** Zekt's own computation of the key's fingerprint; absent for a key it cannot read, and before spec 187 Phase 7b. */
+  fingerprint?: string;
+  /** When the consumer uploaded the key, ISO 8601. */
+  uploadedAt?: string;
 }
 
 export interface ShieldKeysResponse {

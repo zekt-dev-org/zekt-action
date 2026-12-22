@@ -97,6 +97,7 @@ Zekt delivers one event per workflow run, after the run has finished, whether th
 | `wait` | No | `false` | Block until the orchestration reaches a terminal state (only when `orchestrate: true`). Use v3.3.5 or later: see [Minimum version for `wait: true`](#minimum-version-for-wait-true) |
 | `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.3+) |
 | `mask-step-outputs` | No | `false` | With `wait: true`, mask every step output value in this job's logs (v3.6.0+). Short values are masked wherever they appear |
+| `shield-key-pins` | No | — | With `shield: true`, the consumer keys you accept, one `cust-<id>=SHA256:…` per line (v3.9.3+). See [Pinning consumer keys](#pinning-consumer-keys) |
 | `zekt-api-url` | No | `https://api.zekt.dev` | Zekt API URL for events and Shield keys. Before v3.7.0 the default was `https://fxdevzektapp.azurewebsites.net`, the same Zekt service, which keeps working when set explicitly. The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
 | `orchestration-api-url` | No | `https://www.zekt.dev` | Zekt API URL for the orchestration endpoints. The same rules apply |
 | `show-logo` | No | `false` | Print the Zekt logo at the top of the step's log (v3.8.0+). Display only: nothing that is sent changes. See [Version line and logo](#version-line-and-logo) |
@@ -256,6 +257,40 @@ From v3.9.2, the log names the key used for each consumer:
 The consumer sees the same fingerprint on its Shield page in Zekt. If the two differ, the payload was not encrypted for
 the key that page shows. A consumer key that is not an SPKI RSA public key of at least 2048 bits fails the step, and
 nothing is sent.
+
+#### Pinning consumer keys
+
+The consumers' public keys come from Zekt. From v3.9.3 you can tell the action which keys you accept, so that a replaced
+key fails the step instead of getting your payload:
+
+```yaml
+- uses: zekt-dev-org/zekt-action@v3
+  with:
+    event-type: 'deployment'
+    shield: true
+    shield-key-pins: |
+      cust-000003=SHA256:E7:B4:38:6E:06:3E:72:7C:42:6B:70:FB:02:93:54:F2:5A:2B:AA:37:50:C5:45:34:38:E5:81:EB:AA:E0:8C:84
+    payload: '{"version": "1.0.0"}'
+```
+
+**Getting a fingerprint.** Ask the consumer for the one on their Shield page in Zekt, over a channel that is not Zekt.
+Zekt also shows it to you under Provider → Subscribers, and the action logs it, but both come from the key Zekt serves:
+pinning that value only guards against a later change.
+
+**What happens on a run:**
+
+| Case | Result |
+|---|---|
+| The key matches its pin | The log line ends in `(pinned)` |
+| The key has another fingerprint | The step fails, and nothing is sent to anyone |
+| A subscribed consumer has no pin | A warning, and the payload is encrypted for it |
+| A pinned consumer has no key, or no active subscription | A warning |
+| A line that is not a pin, or two different pins for one consumer | The step fails |
+| The input is empty | No key is pinned |
+
+**When a consumer replaces its key** (Zekt recommends every 90 days), your step fails until you update the pin. Agree the
+date with them, confirm the new fingerprint, and change the line. Take care with a pin list kept in a variable: if the
+variable is missing, the input is empty and nothing is pinned.
 
 ### Error Handling
 

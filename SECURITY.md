@@ -102,9 +102,15 @@ on a redirect to another host.
 - **The ciphertext is opaque to Zekt.** Zekt holds only consumers' public keys and never decrypts. Consumers decrypt
   in their own workflows.
 - **The consumers' public keys are served by Zekt** (`POST /api/shield/keys`), so a provider relies on Zekt to serve
-  the right keys. The logged fingerprint lets a provider and a consumer compare keys, but the action does not compare
-  them: a substituted key still gets the payload. A provider cannot yet pin a consumer's key; that is planned in
-  spec 187 Phase 7b.
+  the right keys. Unless the provider pins them, a substituted key still gets the payload.
+- **A provider can pin consumers' keys** with `shield-key-pins` (`src/shield-pins.ts`). The action compares each pin with
+  the fingerprint it computes from the key it received, before it encrypts anything. A different key fails the run, and
+  nothing is sent.
+  - A consumer without a pin is only warned about, and still gets the payload. So pins protect the consumers they name;
+    they do not stop Zekt from adding a recipient.
+  - A pin is worth as much as the way its fingerprint reached you: get it from the consumer, not from Zekt.
+- **Zekt states each key's fingerprint too.** If it differs from the action's own, the run fails. This catches a mistake,
+  not a dishonest server, which could state a matching one.
 - **Which keys Zekt accepts:** SPKI RSA public keys of at least 2048 bits. Private keys and other formats are refused
   at upload.
 - **Which keys Zekt releases.** Only to the calling run's repository, bound by GitHub repository id, and to that run's
