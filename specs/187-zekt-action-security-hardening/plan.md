@@ -1323,7 +1323,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 7a | **3.9.2** | `claude/sec-187-p7a-c2ff3a`, cut from `efacebd` (3.9.1) | Keys parsed and checked, fingerprints logged, the key request on the shared client. See "Phase 7a" below | **Not merged. Waits for Core `468317a8` on production (R3)** |
 | 7b, 7c | — | — | Not started | — |
 
-**Phase 7a, built 2026-12-22 (3.9.2). Local only: not pushed, merged or released.**
+**Phase 7a, built 2026-12-22 (3.9.2).** Draft pull request [#32](https://github.com/zekt-dev-org/zekt-action/pull/32), opened on the owner's go-ahead. Not merged or released.
 - **Key check** (`loadConsumerKey` in `src/shield.ts`). Only the `BEGIN PUBLIC KEY` block is handed to `createPublicKey`; then the key must be RSA with at least 2048 bits. Every refusal names the consumer and says what to upload.
   - **`type: 'spki'` does not refuse PKCS#1.** Node ignores `type` for PEM input: on the whole text it accepts a PKCS#1 key, and even derives a public key from a private one. A test records this.
   - The old search for the words "BEGIN PUBLIC KEY" is not enough beside the parse either: a PKCS#1 key with those words in front of it would pass. Extracting the block refuses it.
