@@ -8,8 +8,8 @@ owner). This is the reverse of spec 162, whose source of truth lives in Core. An
 place, and the plan is never copied into Core.
 
 **Status:** 🚧 **In progress** (*amended 2026-12-22; this line used to say "Draft for discussion. Nothing is built and
-nothing is authorised"*). Phases 0–6 are released and on production. Phase 7a is built as 3.9.2 and not merged (§ 15).
-Phases 7b and 7c are not started.
+nothing is authorised"*). Phases 0–6 are released and on production. Phase 7a is released as 3.9.2, with Core's half on
+production (§ 15). Phases 7b and 7c are not started.
 - § 2 sets the rules every phase follows.
 - § 3 fixes the version scheme.
 - §§ 4–11 hold one phase per finding.
@@ -380,7 +380,8 @@ h. **Repository settings.** These are the owner's to change, not code:
    - private vulnerability reporting, secret scanning and push protection switched on;
    - immutable releases for `vX.Y.Z`. **Owner: "Yes, after a test" (Q8).** Switch them on only after a throw-away
      release proves the workflow can still move `v3`. The same test checks the effect on `v2`, which has a release
-     object of its own. This is a repository setting, changed by the owner.
+     object of its own. This is a repository setting, changed by the owner. *Amended 2026-12-22: tested, then switched
+     on (§ 15).*
 
 i. **Delete `delete-workflow-entries.ps1`. Owner: "Retire it" (Q9).** Run history is then governed by GitHub's
    Actions retention settings.
@@ -1178,7 +1179,7 @@ options Core put to them. The chosen option's label is quoted.
 | Q5 | Colliding output names? | **"Write neither + warn".** | Phase 4 (8.2 c) |
 | Q6 | Who may replace a Shield key? | **"Owner/admin + notify",** and the audit entry names the acting member. This is Core work and does not gate 7b. | Phase 7b (A7.4) |
 | Q7 | Security contact? | **"hello@ + GitHub":** `mailto:hello@zekt.dev`, as in `security.txt`, plus GitHub private vulnerability reporting. No response times yet. | Phase 1 (§ 5.2) |
-| Q8 | Immutable releases? | **"Yes, after a test":** a throw-away release must first prove `v3` can still be moved. Also check the effect on `v2`. A repository setting, changed by the owner. | Phase 2 (6.2 h) |
+| Q8 | Immutable releases? | **"Yes, after a test":** a throw-away release must first prove `v3` can still be moved. Also check the effect on `v2`. A repository setting, changed by the owner. *Amended 2026-12-22: tested, then switched on (§ 15).* | Phase 2 (6.2 h) |
 | Q9 | `delete-workflow-entries.ps1`? | **"Retire it":** delete the script and rely on GitHub's Actions retention settings. | Phase 2 (6.2 i) |
 | Q10 | A consumer without a pin, when pins are set? | **"Warn".** There is no strict input for now. | Phase 7b (§ 11.3) |
 
@@ -1210,8 +1211,8 @@ session gave it for this section.
 | A6.3 | Deploy **Stage 4e**, before Stage 4d, so a failing staging run is never recorded and cannot be promoted. It posts each `zekt-api-url` call, with no token, to the Function App's machine hostname and its custom hostname, and passes only on Core's 401 `application/json` with `{ error }`; EasyAuth's 401 is HTML. `tests/zekt-action-live-routes.test.mjs` keeps its paths equal to the fixture's. **Read live on 2026-12-04:** all eight pairs (two environments, two hosts, two paths) answer Core's 401 JSON. The same script fails on a gated path. Gate condition: green on a production deploy | `22c9e3b9` | on production; Stage 4e green on both hosts (staging run `47358398379`, production run `47361010209`) |
 | A6.5 | No code needed: `AppRequests.Url` carries the host (read 2026-12-04: 30 days, 508 `EventReceiver` 200s, all on `fxdevzektapp`). The KQL is a Core pending check, triggered by the 3.7.0 release | `8222325a` | on production |
 | A6.7 | Owner chose "Availability test". Production's monitoring module gets an App Insights standard availability test on `https://<functionAppCustomHostname>/api/health`: every 15 minutes from one location; it fails on a non-200 or on a certificate with fewer than 14 days left. A metric alert pushes through the existing action group. About $1.70 a month; staging has no alerts. `functionAppCustomHostname` is now a template key. Bicep compiles; `tests/zekt-action-live-routes.test.mjs` pins the wiring | `02b6671a` | on production; web test and alert exist |
-| A7.1 | The fingerprint is computed over the **parsed** key's SPKI DER, no longer over the pasted text; a valid key keeps its fingerprint. `Contracts/shield-envelope.json` gains the top-level `fingerprints` example, and both sides are tested against it (`KP-SHIELD-02`). **Stored keys, counted read-only on production 2026-12-22 10:23Z:** 1 account with a Shield key, an SPKI RSA key of at least 2048 bits; 0 PKCS#1; 0 unreadable. Nobody has to re-upload | `468317a8` | pushed, not deployed (2026-12-22) |
-| A7.4 | Only the `owner` role may upload, replace or delete the key: Core has no account role "admin". Every active member is notified, and the audit entry names the member who acted | `ccc131d1` | pushed, not deployed (2026-12-22) |
+| A7.1 | The fingerprint is computed over the **parsed** key's SPKI DER, no longer over the pasted text; a valid key keeps its fingerprint. `Contracts/shield-envelope.json` gains the top-level `fingerprints` example, and both sides are tested against it (`KP-SHIELD-02`). **Stored keys, counted read-only on production 2026-12-22 10:23Z:** 1 account with a Shield key, an SPKI RSA key of at least 2048 bits; 0 PKCS#1; 0 unreadable. Nobody has to re-upload | `468317a8` | on production since 2026-12-22 (deploy run `51068824663`, started 13:24Z) |
+| A7.4 | Only the `owner` role may upload, replace or delete the key: Core has no account role "admin". Every active member is notified, and the audit entry names the member who acted | `ccc131d1` | on production since 2026-12-22 (deploy run `51068824663`, started 13:24Z) |
 
 **Where this stands (2026-12-04).** Core's side of Phases 1–6 is built and committed on zektMainWeb's local `main`, `61de5a49` … `02b6671a`, pushed to `origin/main` on 2026-12-04, and **on production since 2026-12-04 15:05Z** (promoted `8bb4f39c`, run `47361010209`). Full suites green: node 1,246; .NET 8,439. Every mutation tagged on the touched properties went red: KP-ACTION-12 (5), KP-ORCH-02 (5), KP-ORCH-06 (2).
 
@@ -1272,7 +1273,7 @@ This section is zekt-action's; § 14 is Core's.
   - **End to end:** the integration test on `main` (run `47582473707`) passed, and its log opens with spec 188's version line, `zekt-action 3.8.1`.
   - **Required check:** ruleset `28757222` now requires `validate`, `analyze` and `load-action` from GitHub Actions (app 15368). Its other rules are unchanged, with no bypass.
   - **Effect on spec 188's open PR #24** (session "zekt-action workflow output and logging"): it conflicts with 3.8.1, and its branch has no `load-action` until it merges `main`. That session was told.
-- **Release notes.** "Release v3.6.0" and "Release v3.7.0" stay published, but are not Latest. Marking them as broken is the owner's call.
+- **Release notes.** "Release v3.6.0" and "Release v3.7.0" stay published, but are not Latest. ~~Marking them as broken is the owner's call.~~ *Done 2026-12-22, on the owner's instruction:* both titles and notes now say the release is broken and point to 3.7.1 or later.
 
 
 - **"Release v3.4.0" is Latest.** `@v3` callers get 3.4.0 on their next run.
@@ -1320,10 +1321,14 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 3 | **3.5.0** | `sec/187-p3` (`f169995`), merged as #17 `1859581` | `src/hosts.ts` checks the URL inputs; `__tests__/fixtures/zekt-action-endpoints.json` is Core's `11ff391a` byte for byte; tests pin `KNOWN_HOSTS` and both defaults to it | **released 3.5.0.** The fixture at `v3.5.0` is byte-identical to Core's; Core was told it can set its `copy:` row |
 | 4 | **3.6.0** | `sec/187-p4` (`fef45ac`), merged as #18 `474f415` | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | now: Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04). **Released 3.6.0, broken; working from 3.7.1** |
 | 6 | 3.7.0 | `sec/187-p6` (`df71679`), merged as #19 `f7fef96` | `zekt-api-url` defaults to `https://api.zekt.dev` | **Released 3.7.0, broken; working from 3.7.1.** The default host `api.zekt.dev` is verified end to end (run `47575481910`) |
-| 7a | **3.9.2** | `claude/sec-187-p7a-c2ff3a`, cut from `efacebd` (3.9.1) | Keys parsed and checked, fingerprints logged, the key request on the shared client. See "Phase 7a" below | **Not merged. Waits for Core `468317a8` on production (R3)** |
+| 7a | **3.9.2** | `claude/sec-187-p7a-c2ff3a`, cut from `efacebd` (3.9.1) | Keys parsed and checked, fingerprints logged, the key request on the shared client. See "Phase 7a" below | **Released 3.9.2** ([#32](https://github.com/zekt-dev-org/zekt-action/pull/32), merged as `27f6f31`), after Core's `468317a8` reached production (R3) |
 | 7b, 7c | — | — | Not started | — |
 
-**Phase 7a, built 2026-12-22 (3.9.2).** Draft pull request [#32](https://github.com/zekt-dev-org/zekt-action/pull/32), opened on the owner's go-ahead. Not merged or released.
+**Phase 7a, built and released 2026-12-22 (3.9.2).** [#32](https://github.com/zekt-dev-org/zekt-action/pull/32) merged as `27f6f31` at 18:31Z, after Core's half was on production.
+- **Release.** Tag `v3.9.2` at `27f6f31`, on the owner's instruction. Release run `51138446057` succeeded; `v3` points to `27f6f31`; Latest; attestations verify. It is the first immutable release.
+- **A real Shield run passed, end to end,** on `zekt-action@main` at `27f6f31`, after the release:
+  - **Provider:** `zekt-provider-example-repo` run `51139345864`. `POST /api/shield/keys` answered 200 with one key, the key passed the new check, its fingerprint was logged and the event was sent.
+  - **Consumer:** `zekt-consumer-example-repo` run `51139431628` received the envelope and decrypted it to the original text.
 - **Key check** (`loadConsumerKey` in `src/shield.ts`). Only the `BEGIN PUBLIC KEY` block is handed to `createPublicKey`; then the key must be RSA with at least 2048 bits. Every refusal names the consumer and says what to upload.
   - **`type: 'spki'` does not refuse PKCS#1.** Node ignores `type` for PEM input: on the whole text it accepts a PKCS#1 key, and even derives a public key from a private one. A test records this.
   - The old search for the words "BEGIN PUBLIC KEY" is not enough beside the parse either: a PKCS#1 key with those words in front of it would pass. Extracting the block refuses it.
@@ -1332,9 +1337,9 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   - **What is sent is unchanged.** The shared headers would have added `x-github-repository`. Core ignores it on this call (Appendix A, L10) and SECURITY.md says it is not sent, so it stays out.
   - **The 200-character cap is applied by `getConsumerKeys`,** because `extractErrorMessage` returns a JSON body's own message at full length. The debug line that logged 500 characters of any body now runs only after a success.
 - **Token.** The lines went in Phase 1. A test now runs the whole step with a 3,719-character token and finds no 8-character part of it, and not its length, in any log line.
-- **SECURITY.md** now says only an owner can change a consumer's key (A7.4). That is true once `ccc131d1` is on production. It is an ancestor of `468317a8`, so R3's gate covers it.
+- **SECURITY.md** now says only an owner can change a consumer's key (A7.4). That is true since `ccc131d1` reached production on 2026-12-22. It is an ancestor of `468317a8`, so R3's gate covered it.
 - **Each test of a changed behaviour was seen to fail** with that change taken out, one at a time, and against the 3.9.1 sources where the behaviour is new.
-- **Not verified:** CI on GitHub, and a real Shield run: `shield/keys` has still not been exercised against Zekt (below).
+- **Not verified:** that Zekt's Shield page shows the consumer the fingerprint the live run logged. The two computations are tested against the same fixture.
 - **When this reaches `main`:** Core removes `awaiting` for `shield-envelope.json` in `tests/contract-fixture-copies.test.mjs` (its `docs/pending-checks.md`).
 
 **Where the build differs from the plan text above:**
@@ -1385,7 +1390,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   The first call also passed the repository-id binding.
 - **A5.1 on events/receive:** repository and run id are proven. `triggeredBy`, `commitSha`, `ref` and `workflow` are not in the traces. Checking them needs a read of the stored correlation document in production Cosmos, which is the owner's call (Core's permission check refused it).
 - **Only one event was created.** `integration-test` was stored (114-byte payload). `minimal-test` and `complex-test` were answered 200 with "Correlation already exists: 47355724859-default", and nothing was stored. This is Core's first-write-wins de-duplication, keyed on run id and step id (KP-CORR-01), and a duplicate answers 200 so that retries are safe. So steps 2 and 3 of the test prove only authentication.
-- **Still not exercised:** `shield/keys`. The test does not use Shield.
+- **Still not exercised:** `shield/keys`. The test does not use Shield. *Amended 2026-12-22: exercised by real runs since (see "Not verified" below); this test still does not use Shield.*
 
 **Open item, outside spec 187's phases: several sends in one run.**
 - The action has no `step-id` input on the standard path, so every event a run sends gets the step `default`.
@@ -1441,7 +1446,9 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - **Not yet run on GitHub:**
   - CI for the local branches `p3`, `p4` and `p6`;
   - the release workflow for Phases 3, 4 and 6. It has run for 3.3.8 and 3.4.0.
-- **End-to-end:** events/receive succeeds from 3.4.0 (run `47355724859`). Not yet exercised against Zekt: `shield/keys`, orchestration submit and status.
+- **End-to-end:** events/receive succeeds from 3.4.0 (run `47355724859`). ~~Not yet exercised against Zekt: `shield/keys`, orchestration submit and status.~~ *Amended 2026-12-22:* all three have run from the new bundle, in `zekt-provider-example-repo`:
+  - `shield/keys`: run `48128464327` (2026-12-08, 3.9.0) and run `51139345864` (3.9.2, see "Phase 7a" above);
+  - orchestration submit and status, with `wait: true`: run `50912779265` (2026-12-21, 3.9.0). Four orchestrations completed, the first after more than five minutes.
 
 **Still owed by zekt-action, or by the owner:**
 - **The malformed tags are deleted** (Q2), after the owner confirmed again at the moment it ran (2026-12-04):
@@ -1449,7 +1456,15 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   - the local tags `v`, `v.0.1` and `vv1.0.0` (`927fe68`) deleted too.
 
   `git ls-remote` now lists neither public tag. `v3` is untouched at `7f6550d`. Phase 0's acceptance criteria are met.
-- **Repository settings** (§ 6.2 h): only immutable releases remain, after a test (Q8).
+- **Repository settings** (§ 6.2 h): ~~only immutable releases remain, after a test (Q8)~~ all done.
+  - **Immutable releases are on** (2026-12-22, on the owner's instruction), after the test Q8 asked for:
+    - **How it was tested.** `release.yml` refuses a `v0` tag, so a throw-away branch ran its release action (the same pin) and its tag-move script, unchanged. A stand-in major tag, `v0`, took the place of `v3`, which was not touched.
+    - **Result.** Run `51026055325` created an immutable release and force-moved `v0` to it. An earlier run, `51025745310`, failed because of the test's own setup: a workflow token may not push a tag onto a commit whose workflow file exists on no branch.
+    - **What an immutable release allows.** Its notes can still be edited. Its tag could not be moved, even by an admin.
+    - **`v2`.** Its existing release stayed `immutable: false`. Moving the `v2` tag was not tried.
+    - **Not tested:** the "Publish this Action to the GitHub Marketplace" checkbox on an immutable release. 3.9.1 and earlier are not immutable.
+    - **Cleaned up.** The test's tags, releases and branch are deleted.
+    - **Consequence.** A bad release can't be corrected in place: move `v3` back and release the next PATCH.
   - **Secret scanning and push protection are done** (2026-12-04, on the owner's instruction). Both report `enabled`. Push protection now blocks a push that contains a detected secret.
     - **First check:** 0 open alerts. GitHub's scan of the full history runs in the background, so any later finding appears under Security → Secret scanning.
     - **Left off:** non-provider patterns, validity checks and Dependabot security updates. None was in § 6.2 h.
