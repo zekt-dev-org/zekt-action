@@ -9,20 +9,28 @@ import {
   OrchestrationStatusResponse,
 } from './types.js';
 
-function makeClient(): HttpClient {
+/** The one HTTP client setup: every call to Zekt goes out with the same user agent. */
+export function makeClient(): HttpClient {
   return new HttpClient(USER_AGENT);
 }
 
-function authHeaders(oidcToken: string, repository: string): Record<string, string> {
+/** The headers of every call. POST /api/shield/keys sends only these: its repository is in the body. */
+export function bearerHeaders(oidcToken: string): Record<string, string> {
   return {
     authorization: `Bearer ${oidcToken}`,
     'content-type': 'application/json',
-    'x-github-repository': repository,
   };
 }
 
-/** Extracts the most useful error string from a raw response body (JSON or HTML/text). */
-function extractErrorMessage(body: string): string {
+function authHeaders(oidcToken: string, repository: string): Record<string, string> {
+  return { ...bearerHeaders(oidcToken), 'x-github-repository': repository };
+}
+
+/**
+ * Extracts the most useful error string from a raw response body (JSON or HTML/text). A JSON body's own message comes
+ * back whole, however long; a caller that needs a limit cuts the result.
+ */
+export function extractErrorMessage(body: string): string {
   const trimmed = body.trim();
   if (!trimmed) return '(empty response body)';
   try {

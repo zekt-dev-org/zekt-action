@@ -91,21 +91,27 @@ on a redirect to another host.
 **How the payload is encrypted** (`src/shield.ts`):
 - The payload is encrypted once with AES-256-GCM, using a random 256-bit key and a random 96-bit IV.
 - That key is wrapped separately for each subscribed consumer with RSA-OAEP-SHA256.
-- If wrapping fails for any one consumer, the run fails. Nothing is sent to only some consumers.
+- Each consumer's key must be an SPKI PEM (`BEGIN PUBLIC KEY`) holding an RSA key of at least 2048 bits. The action
+  checks this itself, whatever Zekt accepted.
+- If a key is refused or wrapping fails for any one consumer, the run fails and names that consumer. Nothing is sent to
+  only some consumers.
+- The log names the key used for each consumer by its fingerprint: SHA-256 over the key's SPKI DER, written
+  `SHA256:AB:CD:…`. Zekt's Shield page shows the consumer the same fingerprint.
 
 **What Shield protects, and what it relies on.**
 - **The ciphertext is opaque to Zekt.** Zekt holds only consumers' public keys and never decrypts. Consumers decrypt
   in their own workflows.
 - **The consumers' public keys are served by Zekt** (`POST /api/shield/keys`), so a provider relies on Zekt to serve
-  the right keys. A provider cannot yet pin a consumer's key; that is planned in spec 187 Phase 7b.
+  the right keys. The logged fingerprint lets a provider and a consumer compare keys, but the action does not compare
+  them: a substituted key still gets the payload. A provider cannot yet pin a consumer's key; that is planned in
+  spec 187 Phase 7b.
 - **Which keys Zekt accepts:** SPKI RSA public keys of at least 2048 bits. Private keys and other formats are refused
   at upload.
 - **Which keys Zekt releases.** Only to the calling run's repository, bound by GitHub repository id, and to that run's
   workflow (`workflow_ref`). Only for consumers whose subscription is active and whose scope names that repository and
   either that workflow or no workflow.
-- **Who can change a key.** Today, any member of a consumer account can replace that account's key. Restricting this
-  to the account's owner and admin roles, and notifying members on every change, is decided and planned on Zekt's
-  side.
+- **Who can change a key.** Only an owner of the consumer account can upload, replace or delete its key. Zekt tells every
+  active member of the account about each change, and its audit entry names the member who made it.
 - **Shield does not cover orchestration step outputs.**
 
 ## Orchestration step outputs are untrusted input
@@ -144,4 +150,5 @@ both the standard and the orchestration path (`escapeHtml` in `src/utils.ts`).
 ## Logging
 
 - **The OIDC token is never logged** and is masked if it appears in a log.
-- **Errors carry at most a short extract of the server's response body.**
+- **Errors carry the error message in Zekt's response, or at most 400 characters of a response that has none.** For the
+  Shield key request it is at most 200 characters in both cases.

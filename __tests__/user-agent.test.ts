@@ -1,4 +1,5 @@
-// The version lives in package.json and in src/version.ts, which both HTTP clients take their user agent from.
+// The version lives in package.json and in src/version.ts, which the one HTTP client (src/api-client.ts, makeClient)
+// takes its user agent from.
 // Releases 3.0.0 through 3.3.2 bumped package.json and api-client.ts and left shield.ts at 2.0.2, so every
 // POST /api/shield/keys reported a two-year-old client. Since spec 187 Phase 0 the user agent has one source, and
 // these tests keep it that way.
@@ -50,10 +51,15 @@ describe('user agent', () => {
     expect(declared).toEqual([version]);
   });
 
-  it.each(['src/api-client.ts', 'src/shield.ts'])('%s sends USER_AGENT and spells no version of its own', (file) => {
+  it('src/api-client.ts sends USER_AGENT', () => {
+    expect(read('src/api-client.ts')).toMatch(/new HttpClient\(USER_AGENT\)/);
+  });
+
+  const sources = fs.readdirSync(path.join(repoRoot, 'src')).map((file) => `src/${file}`);
+
+  it.each(sources)('%s builds no HTTP client of its own and spells no version', (file) => {
     const source = read(file);
-    expect(source).toMatch(/new HttpClient\(USER_AGENT\)/);
+    expect([...source.matchAll(/new HttpClient\(/g)]).toHaveLength(file === 'src/api-client.ts' ? 1 : 0);
     expect(source).not.toMatch(/zekt-action\/\d/);
-    expect(source).not.toMatch(/new HttpClient\('/);
   });
 });

@@ -4,8 +4,10 @@
 // backend/api/CustomerApi.Tests/Contracts/shield-envelope.json, where a Core test checks the same shape against the
 // forwarding path. Update both copies together. KP-SHIELD-02.
 
+const infos = vi.hoisted(() => [] as string[]);
+
 vi.mock('@actions/core', () => ({
-  info: () => undefined,
+  info: (msg: string) => infos.push(msg),
   warning: () => undefined,
   error: () => undefined,
   debug: () => undefined,
@@ -27,6 +29,7 @@ const fixture = JSON.parse(
   recipientKeyPattern: string;
   envelope: ShieldEnvelope;
   subscriberKeys: ShieldKeysResponse;
+  fingerprints: Record<string, string>;
 };
 
 const consumerId = Object.keys(fixture.envelope.recipients)[0];
@@ -106,6 +109,22 @@ describe('Shield envelope contract', () => {
     ]).toString('utf-8');
 
     expect(JSON.parse(plaintext)).toEqual(payload);
+  });
+
+  // Core shows a consumer its key's fingerprint and a Core test computes the same ones (ShieldEnvelopeContractTests,
+  // EveryFixtureKey_HasTheFingerprintCoreComputes), so a provider's log and the consumer's page can be compared.
+  it("logs each key's fingerprint exactly as the fixture records it", async () => {
+    infos.length = 0;
+
+    await encryptPayload({ hello: 'world' }, fixture.subscriberKeys.keys);
+
+    const logged = infos
+      .map((line) => /Key fingerprint for (\S+): (.*)$/.exec(line))
+      .filter((match) => match !== null)
+      .map((match) => [match[1], match[2]]);
+    expect(Object.keys(fixture.fingerprints)).not.toHaveLength(0);
+    expect(Object.fromEntries(logged)).toEqual(fixture.fingerprints);
+    expect(logged).toHaveLength(fixture.subscriberKeys.keys.length);
   });
 
   it('wants SPKI public keys, as Core does — a PKCS#1 key is refused', async () => {
