@@ -1034,6 +1034,10 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
   under R1.
 - **A7.5 — rotation and pins.** Before a consumer's key changes, it is useful if Core can tell providers about it
   (for example, a notice in their subscriber list), so pins are updated before runs fail. Optional.
+  *Amended 2026-12-23: built on Core's `main` as a notice **when** the key is replaced or deleted, not before. A key
+  changes at once and nothing schedules it, so there is no earlier moment. It goes to each provider with an active
+  subscription on a repository with Shield enabled, names the account and the new fingerprint, and says what to do about
+  a pin. A first upload tells no provider.*
 
 **Considerations, risks, dependencies:**
 - **Pinning is operationally heavy.** A rotation breaks pinned providers until they update their pins. That is why it
@@ -1057,6 +1061,14 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
    - `version: 2`;
    - `aad`: a base64 encoding of the canonical JSON `{"repository":…,"eventType":…,"workflowRunId":…}`, plus
      `stepId` when the payload is a step output.
+
+   *Amended 2026-12-23, Core's build:* **`repository` is not in the `aad`.** Core never tells a consumer the provider's
+   repository name (`KP-DISPATCH-01`), the `aad` is readable by whoever holds the envelope, and the consumer has nothing to
+   compare it with. A run id is unique across GitHub, so `workflowRunId` already binds the repository. The `aad` is the
+   base64 of the UTF-8 bytes of `JSON.stringify({ eventType, workflowRunId })`, with `stepId` last for a step output; every
+   value is a string, and a step output's `eventType` is `orchestration-step-output`. The fields are, in this order:
+   `type`, `version`, `iv`, `authTag`, `aad`, `ciphertext`, `recipients`. `shield-envelope.json` holds both, with an envelope
+   both sides decrypt.
 2. **AES-GCM uses those bytes as additional authenticated data** (`cipher.setAAD`). A decryptor must pass the same
    bytes, and must check that the decoded `aad` matches the event it received in the clear. That binds the
    ciphertext to its context.
@@ -1091,6 +1103,9 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
 - **A7.8 — the published recipe.** `Shield.js:359-435` publishes the v2 recipe, in Node and PowerShell, next to the v1
   recipe. The page says how to declare v2 support once the consumer's workflow uses it. Both recipes are tested
   against the fixture.
+  *Amended 2026-12-23, Core's build: there is **one** recipe per language and it reads both versions, in place of a v2
+  recipe next to the v1 one. After a consumer turns v2 on, v1 still arrives: from older runs, from replays, and whenever
+  another recipient of the same event has not declared v2. A v2-only recipe would fail on those.*
 - **A7.9 — no Core decryption, still.** Core does not decrypt or verify v2 envelopes either. KP-SHIELD-02 is amended
   in place to name both versions. **Owner: "Approve in principle".** The two-version approach is agreed. The
   amendment text lands with Phase 7c's Core commit, and nothing is recorded in Core before then.
@@ -1099,8 +1114,9 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
   sent" mutation keeps holding. The KP-SHIELD-07 skip is also by `type`. *Core: agree with A7.6, A7.8 and A7.9.*
 
 *Added 2026-12-23 (owner: "Add to the plan").* The rows above describe v2 and store the consumer's capability, but gave
-the consumer no way to set it and showed nobody which version is in use. A7.10–A7.12 close that. They authorise no
-build: 7c is still not started.
+the consumer no way to set it and showed nobody which version is in use. A7.10–A7.12 close that. ~~They authorise no
+build: 7c is still not started.~~ *Amended 2026-12-23: the owner asked for the build the same day, Core first, then this
+repository. Core's half is built on its `main`; this repository's merges once that is on production (R3).*
 - **A7.10 — the consumer's v2 switch. Required: without it nobody can declare v2, so `auto` never sends it.**
   - **Where:** the Shield page, next to the consumer's key. It sets A7.7's `envelopeVersions` to `[1,2]`, or back to
     `[1]`. The default is `[1]`.
@@ -1124,6 +1140,9 @@ build: 7c is still not started.
     Deliveries stored before this show no version.
   - **Retries and replays must carry it.** Their delivery records copy or recompute `wasShieldEncrypted` but not
     `wasShieldEnvelope` today (`DeliveryRetryService`, `ReplayService`), so their badge would otherwise lose the version.
+    *Amended 2026-12-23, Core's build: the version is read from the payload each delivery record stores, not at intake and
+    not copied through the correlation, so every record says what it sent. This also marks retries and replays as
+    encrypted, which they were not.*
   - **It touches KP-SHIELD-02.** `shield-envelope.json` says that Core "never reads the other fields", so that sentence
     changes with A7.6's fixture, and A7.9's amendment covers it.
 
@@ -1142,7 +1161,7 @@ build: 7c is still not started.
 - Depends on 7a. Independent of 7b.
 
 **Acceptance:**
-- A v2 envelope decrypts with both published recipes.
+- A v2 envelope decrypts with both published recipes. *(2026-12-23: and a v1 envelope does.)*
 - The same envelope fails to decrypt if `aad` is altered.
 - A mixed set of recipients falls back to v1.
 - v1 consumers see no change.
@@ -1164,7 +1183,7 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
   - ✔ agree, or agree with a change that has been applied in this spec;
   - ✘ declined;
   - ◐ waiting on the owner. No row is waiting any more as of 2026-12-04;
-  - "not reviewed": added after that review (A7.10–A7.12, 2026-12-23). Core gives its position before 7c starts.
+  - "built 2026-12-23": added after that review (A7.10–A7.12); Core built them the same day, with the amendments in § 11.4.
 - **Owner:** rows that also need the owner's yes, because they change a key property, a published contact or a
   permission.
 - **Action:** zekt-action accepts the row as written now.
@@ -1205,9 +1224,9 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 | A7.7 | 7c | `envelopeVersions`, set only by the consumer | contract (C2) | yes | ✔ (with change) | — | ✔ |
 | A7.8 | 7c | v2 recipes (Node and PowerShell), tested against the fixture | docs + tests | yes | ✔ | — | ✔ |
 | A7.9 | 7c | KP-SHIELD-02 amended in place for two versions | properties | yes | ✔ | ✔ "Approve in principle" (the text lands with 7c) | ✔ |
-| A7.10 | 7c | the consumer's v2 switch on the Shield page: owner only, notify, audit, reversible | UI + permission (Core) | yes | not reviewed | ✔ "Add to the plan" (2026-12-23) | — |
-| A7.11 | 7c | v2 support per consumer, shown to the provider | UI (Core) | no | not reviewed | ✔ "Add to the plan" (2026-12-23) | — |
-| A7.12 | 7c | v1 or v2 on the delivery badge: Core reads and stores `version` | UI + stored field (Core) | no | not reviewed | ✔ "Add to the plan" (2026-12-23) | — |
+| A7.10 | 7c | the consumer's v2 switch on the Shield page: owner only, notify, audit, reversible | UI + permission (Core) | yes | ✔ built 2026-12-23 | ✔ "Add to the plan" (2026-12-23) | — |
+| A7.11 | 7c | v2 support per consumer, shown to the provider | UI (Core) | no | ✔ built 2026-12-23 | ✔ "Add to the plan" (2026-12-23) | — |
+| A7.12 | 7c | v1 or v2 on the delivery badge: Core reads and stores `version` | UI + stored field (Core) | no | ✔ built 2026-12-23 | ✔ "Add to the plan" (2026-12-23) | — |
 
 ---
 
