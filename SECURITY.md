@@ -111,6 +111,14 @@ on a redirect to another host.
   - A pin is worth as much as the way its fingerprint reached you: get it from the consumer, not from Zekt.
 - **Zekt states each key's fingerprint too.** If it differs from the action's own, the run fails. This catches a mistake,
   not a dishonest server, which could state a matching one.
+- **A version 2 envelope is bound to its event** (`src/shield-version.ts` chooses the version). The event type and the
+  workflow run id, and the step id for a step output, are authenticated with the payload as AES-GCM additional data. If
+  they are altered, decryption fails, and Zekt's decrypt step also compares them with the event that arrived.
+  - They are readable in the envelope. They do not include the provider's repository name.
+  - It does not tell apart two attempts of the same run, or two deliveries of the same event.
+  - A version 1 envelope has no such binding: it can be passed off as another event of the same provider.
+  - Zekt tells the action which consumers accept version 2. With the default, `auto`, a wrong answer there leads to
+    version 1. `shield-envelope-version: 2` fails the run instead.
 - **Which keys Zekt accepts:** SPKI RSA public keys of at least 2048 bits. Private keys and other formats are refused
   at upload.
 - **Which keys Zekt releases.** Only to the calling run's repository, bound by GitHub repository id, and to that run's

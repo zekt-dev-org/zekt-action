@@ -3,9 +3,20 @@ import { printBanner, versionLine } from './banner.js';
 import { getRunContext, RunContext } from './context.js';
 import { getActionInputs, readOrchestrationStepRef, OIDC_AUDIENCE, escapeHtml } from './utils.js';
 import { getConsumerKeys, encryptPayload } from './shield.js';
+import { chooseEnvelopeVersion } from './shield-version.js';
 import { sendEvent } from './api-client.js';
 import { runOrchestration } from './orchestrate.js';
-import { ActionInputs, EventRequest, ShieldEnvelope, EventResponse } from './types.js';
+import {
+  ActionInputs,
+  EventRequest,
+  EventResponse,
+  ShieldEnvelope,
+  ShieldEnvelopeV2,
+  ShieldEventBinding,
+} from './types.js';
+
+/** The event type of a run that reports an orchestration step's outputs. */
+const STEP_OUTPUT_EVENT_TYPE = 'orchestration-step-output';
 
 export async function run(): Promise<void> {
   try {
@@ -75,8 +86,11 @@ export async function run(): Promise<void> {
       throw new Error(`Invalid JSON payload: ${errorMessage}`, { cause: error });
     }
 
+    const eventType = inputs.eventType || STEP_OUTPUT_EVENT_TYPE;
+    const workflowRunId = run.runId.toString();
+
     // 4. Shield encryption (if enabled)
-    let finalPayload: unknown | ShieldEnvelope = payloadObject;
+    let finalPayload: unknown | ShieldEnvelope | ShieldEnvelopeV2 = payloadObject;
 
     if (inputs.shield) {
       core.info('🛡️ Shield encryption enabled');
@@ -97,15 +111,27 @@ export async function run(): Promise<void> {
         );
       }
 
-      finalPayload = await encryptPayload(payloadObject, consumerKeys, inputs.shieldKeyPins);
+      // A consumer compares a broadcast's values with the event it received, so they are the ones posted below. For a
+      // step output Zekt's decrypt step expects this event type, also when the run sets an event-type of its own.
+      const boundTo: ShieldEventBinding = orchestrationStepRef
+        ? { eventType: STEP_OUTPUT_EVENT_TYPE, workflowRunId, stepId: orchestrationStepRef.step_id }
+        : { eventType, workflowRunId };
+      const version = chooseEnvelopeVersion(consumerKeys, inputs.shieldEnvelopeVersion);
+
+      finalPayload = await encryptPayload(
+        payloadObject,
+        consumerKeys,
+        inputs.shieldKeyPins,
+        version === 2 ? boundTo : undefined
+      );
       core.info('✅ Payload encrypted successfully');
     }
 
     // 5. Build event request
     const eventRequest: EventRequest = {
-      eventType: inputs.eventType || 'orchestration-step-output',
+      eventType,
       repository: run.repository,
-      workflowRunId: run.runId.toString(),
+      workflowRunId,
       triggeredBy: run.actor,
       commitSha: run.sha,
       ref: run.ref,

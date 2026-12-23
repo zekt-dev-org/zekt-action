@@ -2,6 +2,7 @@ import * as core from '@actions/core';
 import * as fs from 'fs';
 import { ActionInputs, OrchestrationStepRef } from './types.js';
 import { parseShieldKeyPins } from './shield-pins.js';
+import { parseShieldEnvelopeVersion } from './shield-version.js';
 import { DEFAULT_ORCHESTRATION_API_URL, DEFAULT_ZEKT_API_URL, validateApiUrl } from './hosts.js';
 
 /** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
@@ -29,6 +30,7 @@ export function getActionInputs(): ActionInputs {
   const maskStepOutputs = core.getInput('mask-step-outputs', { required: false }) === 'true';
 
   const shieldKeyPins = parseShieldKeyPins(core.getInput('shield-key-pins', { required: false }) || '');
+  const shieldEnvelopeVersion = parseShieldEnvelopeVersion(core.getInput('shield-envelope-version', { required: false }) || '');
 
   const shield = shieldInput === 'true';
   const orchestrate = orchestrateInput === 'true';
@@ -41,6 +43,7 @@ export function getActionInputs(): ActionInputs {
     orchestrationApiUrl,
     shield,
     shieldKeyPins,
+    shieldEnvelopeVersion,
     orchestrate,
     executionMode,
     wait,

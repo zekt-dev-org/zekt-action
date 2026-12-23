@@ -98,6 +98,7 @@ Zekt delivers one event per workflow run, after the run has finished, whether th
 | `wait-timeout-minutes` | No | `300` | With `wait: true`, stop waiting after this many whole minutes and fail the step. The orchestration is not cancelled (v3.3.3+) |
 | `mask-step-outputs` | No | `false` | With `wait: true`, mask every step output value in this job's logs (v3.6.0+). Short values are masked wherever they appear |
 | `shield-key-pins` | No | — | With `shield: true`, the consumer keys you accept, one `cust-<id>=SHA256:…` per line (v3.9.3+). See [Pinning consumer keys](#pinning-consumer-keys) |
+| `shield-envelope-version` | No | `auto` | With `shield: true`, the envelope version to send: `auto`, `1` or `2` (v3.9.4+). See [Envelope version](#envelope-version) |
 | `zekt-api-url` | No | `https://api.zekt.dev` | Zekt API URL for events and Shield keys. Before v3.7.0 the default was `https://fxdevzektapp.azurewebsites.net`, the same Zekt service, which keeps working when set explicitly. The run's OIDC token is sent here. See [API URL rules](#api-url-rules) |
 | `orchestration-api-url` | No | `https://www.zekt.dev` | Zekt API URL for the orchestration endpoints. The same rules apply |
 | `show-logo` | No | `false` | Print the Zekt logo at the top of the step's log (v3.8.0+). Display only: nothing that is sent changes. See [Version line and logo](#version-line-and-logo) |
@@ -291,6 +292,30 @@ pinning that value only guards against a later change.
 **When a consumer replaces its key** (Zekt recommends every 90 days), your step fails until you update the pin. Agree the
 date with them, confirm the new fingerprint, and change the line. Take care with a pin list kept in a variable: if the
 variable is missing, the input is empty and nothing is pinned.
+
+#### Envelope version
+
+From v3.9.4 the action can send version 2 of the Shield envelope. Version 2 binds the encrypted payload to its event type
+and workflow run, so an envelope taken from one event is refused when it arrives as another. Version 1 has no such binding.
+
+A consumer can only read version 2 with a decrypt step that supports it. It declares that with a switch on its Shield page
+in Zekt, which is off by default. All recipients of an event get the same envelope, so one consumer that has not declared
+version 2 keeps the event on version 1.
+
+| `shield-envelope-version` | Every consumer declared version 2 | At least one has not |
+|---|---|---|
+| `auto` (default) | Version 2 | Version 1, and the log names each consumer that has not |
+| `1` | Version 1 | Version 1 |
+| `2` | Version 2 | The step fails, naming each consumer that has not, and no event is sent |
+
+The log says which version was used:
+
+```text
+📦 Shield envelope version: 1, because these consumers have not declared version 2: cust-000003
+```
+
+With `auto`, the version can change from one run to the next as consumers subscribe or change their switch. The decrypt
+step on the Shield page reads both versions.
 
 ### Error Handling
 
