@@ -169,6 +169,13 @@ describe('shield-envelope-version set to a version', () => {
 });
 
 describe('what a version 2 envelope is bound to', () => {
+  // Core's name for a step output, whatever event type the run posts (KP-SHIELD-02).
+  const { stepOutputEventType } = (
+    JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'shield-envelope.json'), 'utf-8')) as {
+      v2: { stepOutputEventType: string };
+    }
+  ).v2;
+
   /** As a run that services an orchestration step. */
   function inStep(): void {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zekt-event-')), 'event.json');
@@ -192,7 +199,7 @@ describe('what a version 2 envelope is bound to', () => {
 
     const { event, envelope } = await send([V2], { 'event-type': eventType });
 
-    expect(boundTo(envelope)).toEqual({ eventType: 'orchestration-step-output', workflowRunId: '47355724859', stepId: 'build' });
+    expect(boundTo(envelope)).toEqual({ eventType: stepOutputEventType, workflowRunId: '47355724859', stepId: 'build' });
     expect(event!.eventType).toBe(posted);
   });
 

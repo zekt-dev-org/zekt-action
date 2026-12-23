@@ -34,6 +34,7 @@ const fixture = JSON.parse(
     fields: string[];
     aadFields: string[];
     stepOutputAadFields: string[];
+    stepOutputEventType: string;
     envelope: ShieldEnvelopeV2;
     contentKey: string;
     plaintext: string;
@@ -100,7 +101,7 @@ describe('Shield envelope contract, version 2', () => {
     const envelope = await encryptPayload({ a: 1 }, [consumerKey], undefined, {
       stepId: 'build',
       workflowRunId: '47355724860',
-      eventType: 'orchestration-step-output',
+      eventType: v2.stepOutputEventType,
     });
 
     expect(Object.keys(JSON.parse(aadText(envelope)))).toEqual(v2.stepOutputAadFields);
