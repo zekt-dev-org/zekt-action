@@ -1,4 +1,5 @@
 import type { ShieldKeyPins } from './shield-pins.js';
+import type { ShieldEnvelopeVersionInput } from './shield-version.js';
 
 // ============================================================================
 // Action Inputs
@@ -17,6 +18,8 @@ export interface ActionInputs {
   waitTimeoutMinutes?: string;
   /** `shield-key-pins`, parsed; undefined when unset (spec 187 Phase 7b). */
   shieldKeyPins?: ShieldKeyPins;
+  /** `shield-envelope-version`; undefined means auto (spec 187 Phase 7c). */
+  shieldEnvelopeVersion?: ShieldEnvelopeVersionInput;
   /** `mask-step-outputs`: register every step output value as a secret before writing it (spec 187 Phase 4). */
   maskStepOutputs?: boolean;
 }
@@ -36,6 +39,8 @@ export interface ConsumerKey {
   fingerprint?: string;
   /** When the consumer uploaded the key, ISO 8601. */
   uploadedAt?: string;
+  /** The envelope versions the consumer declared it can decrypt; absent before spec 187 Phase 7c, which means [1]. */
+  envelopeVersions?: number[];
 }
 
 export interface ShieldKeysResponse {
@@ -54,6 +59,23 @@ export interface ShieldEnvelope {
   recipients: Record<string, string>; // consumerId -> base64 RSA-OAEP-SHA256 wrapped AES key
 }
 
+/** Version 2: version 1 plus its version and the event it belongs to, authenticated with the payload (spec 187 § 11.4). */
+export interface ShieldEnvelopeV2 extends ShieldEnvelope {
+  version: 2;
+  aad: string; // standard base64 of the UTF-8 JSON of a ShieldEventBinding
+}
+
+/**
+ * What a version 2 envelope is bound to. The consumer compares it with the event it received, so it holds only what a
+ * consumer is told: never the provider's repository, which Zekt withholds.
+ */
+export interface ShieldEventBinding {
+  eventType: string;
+  workflowRunId: string;
+  /** Only for an orchestration step output. */
+  stepId?: string;
+}
+
 // ============================================================================
 // Event API Types
 // ============================================================================
@@ -66,7 +88,7 @@ export interface EventRequest {
   commitSha: string;
   ref: string;
   workflow: string;
-  payload: unknown | ShieldEnvelope; // Can be either
+  payload: unknown | ShieldEnvelope | ShieldEnvelopeV2; // Any of them
   timestamp: string;
   orchestration_step_ref?: OrchestrationStepRef | null;
 }

@@ -31586,7 +31586,7 @@ function getIDToken(aud) {
  * (__tests__/user-agent.test.ts, __tests__/changelog-version.test.ts). The scheme is MAJOR.MINOR.PATCH with MINOR and
  * PATCH 0-99, never zero-padded (spec 187 § 3): 3.10.0, not 3.10.00.
  */
-const VERSION = '3.9.3';
+const VERSION = '3.9.4';
 const USER_AGENT = `zekt-action/${VERSION}`;
 
 ;// ./src/banner.ts
@@ -31720,6 +31720,42 @@ function checkShieldKeyPins(keys, pins) {
     }
 }
 
+;// ./src/shield-version.ts
+
+/** Reads `shield-envelope-version`. Empty means auto; any other value than auto, 1 or 2 fails the step. */
+function parseShieldEnvelopeVersion(input) {
+    const value = input.trim() || 'auto';
+    if (value !== 'auto' && value !== '1' && value !== '2') {
+        throw new Error(`"shield-envelope-version" must be auto, 1 or 2 (got "${value.slice(0, 120)}")`);
+    }
+    return value;
+}
+/** Only a well-formed list that holds 2 counts. A consumer that gets a version it cannot read loses the event. */
+function acceptsVersion2({ envelopeVersions }) {
+    return Array.isArray(envelopeVersions) && envelopeVersions.every(Number.isInteger) && envelopeVersions.includes(2);
+}
+/**
+ * The envelope version for these recipients, said in the log. One envelope goes to all of them, so version 2 needs
+ * every one to have declared it: otherwise `auto` takes version 1, and `2` fails before the event is sent.
+ */
+function chooseEnvelopeVersion(consumerKeys, requested = 'auto') {
+    if (requested === '1') {
+        info('📦 Shield envelope version: 1 (set by shield-envelope-version)');
+        return 1;
+    }
+    const without = [...new Set(consumerKeys.filter((key) => !acceptsVersion2(key)).map(({ consumerId }) => consumerId))];
+    if (without.length === 0) {
+        info('📦 Shield envelope version: 2');
+        return 2;
+    }
+    if (requested === '2') {
+        throw new Error(`shield-envelope-version is 2, but these consumers have not declared that they can decrypt version 2: ${without.join(', ')}. ` +
+            'Nothing was sent. Each of them turns it on on its Shield page in Zekt; until then use auto or 1.');
+    }
+    info(`📦 Shield envelope version: 1, because these consumers have not declared version 2: ${without.join(', ')}`);
+    return 1;
+}
+
 ;// ./src/hosts.ts
 
 /**
@@ -31788,6 +31824,7 @@ function validateApiUrl(input, raw) {
 
 
 
+
 /** The OIDC audience Core validates. Shared, so a token re-minted mid-run asks for the same one. */
 const OIDC_AUDIENCE = 'api://zekt';
 /**
@@ -31805,6 +31842,7 @@ function getActionInputs() {
     const waitTimeoutMinutes = getInput('wait-timeout-minutes', { required: false });
     const maskStepOutputs = getInput('mask-step-outputs', { required: false }) === 'true';
     const shieldKeyPins = parseShieldKeyPins(getInput('shield-key-pins', { required: false }) || '');
+    const shieldEnvelopeVersion = parseShieldEnvelopeVersion(getInput('shield-envelope-version', { required: false }) || '');
     const shield = shieldInput === 'true';
     const orchestrate = orchestrateInput === 'true';
     const wait = waitInput === 'true';
@@ -31815,6 +31853,7 @@ function getActionInputs() {
         orchestrationApiUrl,
         shield,
         shieldKeyPins,
+        shieldEnvelopeVersion,
         orchestrate,
         executionMode,
         wait,
@@ -32080,6 +32119,11 @@ function keyFingerprint(key) {
     const digest = __WEBPACK_EXTERNAL_MODULE_crypto_createHash__('sha256').update(key.export({ type: 'spki', format: 'der' })).digest();
     return `SHA256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0').toUpperCase()).join(':')}`;
 }
+/** The authenticated bytes: this key order, no whitespace, UTF-8. The consumer reads them back from the envelope. */
+function bindingBytes({ eventType, workflowRunId, stepId }) {
+    // JSON.stringify leaves an undefined stepId out.
+    return Buffer.from(JSON.stringify({ eventType, workflowRunId, stepId }), 'utf-8');
+}
 /**
  * Encrypt payload using hybrid encryption:
  *   1. AES-256-GCM encrypts the payload once (no size ceiling).
@@ -32087,8 +32131,11 @@ function keyFingerprint(key) {
  * Every key is checked first: its format and size, Zekt's fingerprint against the action's own, and the caller's pins.
  * Fails fast on any key it refuses and any per-consumer wrap failure — partial encryption would
  * leave some consumers unable to decrypt.
+ *
+ * With `boundTo` the envelope is version 2: those values are authenticated with the payload, so the envelope cannot be
+ * passed off as another event's. Without it, version 1. The shared fixture pins both (KP-SHIELD-02).
  */
-async function encryptPayload(payload, consumerKeys, pins) {
+async function encryptPayload(payload, consumerKeys, pins, boundTo) {
     if (!consumerKeys || consumerKeys.length === 0) {
         throw new Error('No consumer keys provided for encryption');
     }
@@ -32112,6 +32159,10 @@ async function encryptPayload(payload, consumerKeys, pins) {
     const iv = __WEBPACK_EXTERNAL_MODULE_crypto_randomBytes__(12);
     // 2. AES-256-GCM encrypt the payload once
     const cipher = __WEBPACK_EXTERNAL_MODULE_crypto_createCipheriv__('aes-256-gcm', aesKey, iv);
+    const aad = boundTo && bindingBytes(boundTo);
+    if (aad) {
+        cipher.setAAD(aad);
+    }
     const ciphertext = Buffer.concat([cipher.update(payloadBuffer), cipher.final()]);
     const authTag = cipher.getAuthTag();
     // 3. RSA-OAEP-SHA256 wrap the AES key per consumer
@@ -32131,10 +32182,13 @@ async function encryptPayload(payload, consumerKeys, pins) {
             throw new Error(`Failed to encrypt for ${consumerId}: ${error.message}`, { cause: error });
         }
     }
+    // The key order of both versions is the fixture's.
     const envelope = {
         type: 'zekt-shield-envelope',
+        ...(aad && { version: 2 }),
         iv: iv.toString('base64'),
         authTag: authTag.toString('base64'),
+        ...(aad && { aad: aad.toString('base64') }),
         ciphertext: ciphertext.toString('base64'),
         recipients,
     };
@@ -32793,6 +32847,9 @@ async function writeOrchestrationSummary(executionId, request, waited, finalStat
 
 
 
+
+/** The event type of a run that reports an orchestration step's outputs. */
+const STEP_OUTPUT_EVENT_TYPE = 'orchestration-step-output';
 async function run() {
     try {
         // 0. The logo (show-logo) and the version that ran, before anything that can fail (spec 188)
@@ -32848,6 +32905,8 @@ async function run() {
             const errorMessage = error instanceof Error ? error.message : 'Unknown error';
             throw new Error(`Invalid JSON payload: ${errorMessage}`, { cause: error });
         }
+        const eventType = inputs.eventType || STEP_OUTPUT_EVENT_TYPE;
+        const workflowRunId = run.runId.toString();
         // 4. Shield encryption (if enabled)
         let finalPayload = payloadObject;
         if (inputs.shield) {
@@ -32859,14 +32918,20 @@ async function run() {
                 throw new Error('Shield encryption requested but no consumers have uploaded a public key. ' +
                     'Upload consumer public keys in the Zekt dashboard (Settings > Shield/Consumer Keys) before enabling Shield.');
             }
-            finalPayload = await encryptPayload(payloadObject, consumerKeys, inputs.shieldKeyPins);
+            // A consumer compares a broadcast's values with the event it received, so they are the ones posted below. For a
+            // step output Zekt's decrypt step expects this event type, also when the run sets an event-type of its own.
+            const boundTo = orchestrationStepRef
+                ? { eventType: STEP_OUTPUT_EVENT_TYPE, workflowRunId, stepId: orchestrationStepRef.step_id }
+                : { eventType, workflowRunId };
+            const version = chooseEnvelopeVersion(consumerKeys, inputs.shieldEnvelopeVersion);
+            finalPayload = await encryptPayload(payloadObject, consumerKeys, inputs.shieldKeyPins, version === 2 ? boundTo : undefined);
             info('✅ Payload encrypted successfully');
         }
         // 5. Build event request
         const eventRequest = {
-            eventType: inputs.eventType || 'orchestration-step-output',
+            eventType,
             repository: run.repository,
-            workflowRunId: run.runId.toString(),
+            workflowRunId,
             triggeredBy: run.actor,
             commitSha: run.sha,
             ref: run.ref,
