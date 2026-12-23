@@ -9,7 +9,8 @@ place, and the plan is never copied into Core.
 
 **Status:** 🚧 **In progress** (*amended 2026-12-22; this line used to say "Draft for discussion. Nothing is built and
 nothing is authorised"*). Phases 0–6 are released and on production. Phase 7a is released as 3.9.2, with Core's half on
-production (§ 15). Phase 7b is built as 3.9.3 and not merged. Phase 7c is not started.
+production (§ 15). Phase 7b is released as 3.9.3, also with Core's half on
+production. Phase 7c is not started (*amended 2026-12-23*).
 - § 2 sets the rules every phase follows.
 - § 3 fixes the version scheme.
 - §§ 4–11 hold one phase per finding.
@@ -64,7 +65,7 @@ implementation risk, so the easy, contained wins ship first.
 | 5 | **SEC-7** Vulnerable transitive dependencies in the shipped bundle | Medium | 🟡 Medium | none | 3.6.0 |
 | 6 | **SEC-1** Default API host is a `*.azurewebsites.net` name (severity revised, § 10) | ~~High~~ Medium | 🟠 Medium–High | fixture, KP-ACTION-12, smoke check, cert alert | 3.7.0 |
 | 7a | **SEC-5** Shield: defence in depth inside the action | Medium | 🟢 Low | read-only count + fingerprint robustness | ~~3.8.0~~ **3.9.2** (§ 3) |
-| 7b | **SEC-5** Shield: opt-in pinning of consumer key fingerprints | Medium | 🟡 Medium | contract (keys response) | ~~3.9.0~~ next PATCH when it ships (§ 3) |
+| 7b | **SEC-5** Shield: opt-in pinning of consumer key fingerprints | Medium | 🟡 Medium | contract (keys response) | ~~3.9.0~~ **3.9.3** (§ 3) |
 | 7c | **SEC-5** Shield: envelope v2 with authenticated context (AAD) | Medium | 🔴 High | contract + consumer recipe | ~~3.10.0~~ next PATCH when it ships (§ 3) |
 
 Phases 1, 2 and 3 do not depend on one another and can run in parallel. Phases 4, 6, 7b and 7c are gated on Core
@@ -1066,6 +1067,9 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
    - **Explicit override:** `shield-envelope-version: 1|2|auto`, default `auto`. `2` fails the run if any recipient
      has not declared v2 support, rather than sending something that recipient cannot read.
 5. **Recipients stay keyed by `cust-<id>`.** RSA-OAEP-SHA256 key wrapping is unchanged.
+6. **The run log names the version** (*added 2026-12-23, owner*). The action logs which envelope version it sent. When
+   `auto` falls back to v1, it also names each recipient that has not declared v2 (`cust-<id>`). With `2`, the error
+   names them too. No key material and no `aad` content is logged.
 
 **Core: implications and alignment**
 - **A7.6 — the contract.** `Contracts/shield-envelope.json` becomes versioned:
@@ -1075,7 +1079,8 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
   - the copy in this repository changes in the same coordinated pair of commits (R5).
 
   `SchemaValidationService` keeps detecting by `type`, and the intake gate and the Redaction Guard skip are
-  unchanged. **No Core runtime behaviour changes.**
+  unchanged. **No Core runtime behaviour changes.** *Amended 2026-12-23: true of this row. A7.10–A7.12 below do add
+  Core work: a setting, a field in the subscriber view and a stored version.*
 - **A7.7 — consumer capability flag: a contract change, like A7.2.** The consumer's Shield config gains
   `envelopeVersions: [1]` (or `[1,2]`). `GetSubscriberKeys` returns it per key, which changes `subscriberKeys` in
   `shield-envelope.json`, so it is another R5 pair.
@@ -1093,6 +1098,35 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
   Core keeps detecting envelopes by `type` and forwards them unchanged and in order, so KP-SHIELD-02's "forwarded as
   sent" mutation keeps holding. The KP-SHIELD-07 skip is also by `type`. *Core: agree with A7.6, A7.8 and A7.9.*
 
+*Added 2026-12-23 (owner: "Add to the plan").* The rows above describe v2 and store the consumer's capability, but gave
+the consumer no way to set it and showed nobody which version is in use. A7.10–A7.12 close that. They authorise no
+build: 7c is still not started.
+- **A7.10 — the consumer's v2 switch. Required: without it nobody can declare v2, so `auto` never sends it.**
+  - **Where:** the Shield page, next to the consumer's key. It sets A7.7's `envelopeVersions` to `[1,2]`, or back to
+    `[1]`. The default is `[1]`.
+  - **Who:** only the `owner` role, as for the key itself (A7.4). Every active member is notified, and the audit entry
+    names the member who acted.
+  - **Before it turns on,** it warns that every workflow that decrypts Shield events must use the v2 recipe first,
+    because the v1 recipe fails on a v2 envelope. It links to A7.8's recipe.
+  - **It can be turned off again at any time.** New events then go back to v1. Events already sent as v2 stay v2, also
+    when they are retried or replayed, because Core forwards an envelope as it was sent.
+- **A7.11 — v2 support shown to the provider. Recommended.** Provider → Subscribers and the MCP tool
+  `zekt_list_subscribers` show, beside each consumer's fingerprint (A7.3), whether it accepts v2. A provider can then see
+  which consumer keeps an event on v1. It shows nothing new: the keys response already gives providers this value (A7.7).
+- **A7.12 — the version on a delivery. Recommended.** The delivery's Shield badge says v1 or v2, which helps to explain a
+  failed decryption.
+  - **Core reads one more field.** At intake, Core reads the envelope's `version` and stores it with the correlation and
+    the delivery. An envelope without `version` is v1. Core still reads no other field, decrypts nothing and forwards the
+    envelope unchanged.
+  - **It never refuses an event.** A `version` Core does not know is stored as unknown, and the event is delivered.
+  - **It follows `wasShieldEnvelope`, not `wasShieldEncrypted`.** Today's badge shows for either one, and the second can
+    be true when no envelope was sent (`DeliveryService.CreateDeliveryRecordAsync`). Only a real envelope has a version.
+    Deliveries stored before this show no version.
+  - **Retries and replays must carry it.** Their delivery records copy or recompute `wasShieldEncrypted` but not
+    `wasShieldEnvelope` today (`DeliveryRetryService`, `ReplayService`), so their badge would otherwise lose the version.
+  - **It touches KP-SHIELD-02.** `shield-envelope.json` says that Core "never reads the other fields", so that sentence
+    changes with A7.6's fixture, and A7.9's amendment covers it.
+
 **Considerations, risks, dependencies:**
 - **The highest-risk item in this spec.** If it goes wrong, consumers silently cannot decrypt the data they pay for.
   The capability flag and the "never send v2 to a consumer that has not declared it" rule exist for that reason, and
@@ -1102,6 +1136,9 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
 - **AAD canonicalisation must be identical in the action and in both recipes:** key order, no whitespace, UTF-8.
   Shipping the `aad` bytes inside the envelope, rather than having the consumer reconstruct them, removes most of that
   risk. The consumer then compares the decoded values with the event's.
+- **A consumer can turn v2 on too early** (*added 2026-12-23*). Its decryption then fails until it updates the workflow
+  or turns the switch off (A7.10). Zekt cannot check this, because it never sees the consumer's decryption step. The
+  warning, and being able to turn it off, are the protection.
 - Depends on 7a. Independent of 7b.
 
 **Acceptance:**
@@ -1110,6 +1147,11 @@ modifies it. The Redaction Guard skips envelopes (KP-SHIELD-07). The intake gate
 - A mixed set of recipients falls back to v1.
 - v1 consumers see no change.
 - The contract fixture is versioned and byte-identical in both repositories.
+- *Added 2026-12-23:*
+  - an owner can turn v2 on and off again, and the next event follows; another member cannot (A7.10);
+  - the run log names the version sent, and on a fallback each recipient that caused it;
+  - if A7.11 and A7.12 are built: the provider sees which consumers accept v2, and a delivery shows v1 or v2. An envelope
+    with an unknown `version` is still delivered unchanged.
 
 ---
 
@@ -1121,7 +1163,8 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 - **Core:** the technical position from the `zekt-action-to-core` review (2026-12-04, zektMainWeb `9e477516`):
   - ✔ agree, or agree with a change that has been applied in this spec;
   - ✘ declined;
-  - ◐ waiting on the owner. No row is waiting any more as of 2026-12-04.
+  - ◐ waiting on the owner. No row is waiting any more as of 2026-12-04;
+  - "not reviewed": added after that review (A7.10–A7.12, 2026-12-23). Core gives its position before 7c starts.
 - **Owner:** rows that also need the owner's yes, because they change a key property, a published contact or a
   permission.
 - **Action:** zekt-action accepts the row as written now.
@@ -1162,6 +1205,9 @@ Every row needs a sign-off from both sides before its phase merges to `main` (R3
 | A7.7 | 7c | `envelopeVersions`, set only by the consumer | contract (C2) | yes | ✔ (with change) | — | ✔ |
 | A7.8 | 7c | v2 recipes (Node and PowerShell), tested against the fixture | docs + tests | yes | ✔ | — | ✔ |
 | A7.9 | 7c | KP-SHIELD-02 amended in place for two versions | properties | yes | ✔ | ✔ "Approve in principle" (the text lands with 7c) | ✔ |
+| A7.10 | 7c | the consumer's v2 switch on the Shield page: owner only, notify, audit, reversible | UI + permission (Core) | yes | not reviewed | ✔ "Add to the plan" (2026-12-23) | — |
+| A7.11 | 7c | v2 support per consumer, shown to the provider | UI (Core) | no | not reviewed | ✔ "Add to the plan" (2026-12-23) | — |
+| A7.12 | 7c | v1 or v2 on the delivery badge: Core reads and stores `version` | UI + stored field (Core) | no | not reviewed | ✔ "Add to the plan" (2026-12-23) | — |
 
 ---
 
@@ -1213,8 +1259,8 @@ session gave it for this section.
 | A6.7 | Owner chose "Availability test". Production's monitoring module gets an App Insights standard availability test on `https://<functionAppCustomHostname>/api/health`: every 15 minutes from one location; it fails on a non-200 or on a certificate with fewer than 14 days left. A metric alert pushes through the existing action group. About $1.70 a month; staging has no alerts. `functionAppCustomHostname` is now a template key. Bicep compiles; `tests/zekt-action-live-routes.test.mjs` pins the wiring | `02b6671a` | on production; web test and alert exist |
 | A7.1 | The fingerprint is computed over the **parsed** key's SPKI DER, no longer over the pasted text; a valid key keeps its fingerprint. `Contracts/shield-envelope.json` gains the top-level `fingerprints` example, and both sides are tested against it (`KP-SHIELD-02`). **Stored keys, counted read-only on production 2026-12-22 10:23Z:** 1 account with a Shield key, an SPKI RSA key of at least 2048 bits; 0 PKCS#1; 0 unreadable. Nobody has to re-upload | `468317a8` | on production since 2026-12-22 (deploy run `51068824663`, started 13:24Z) |
 | A7.4 | Only the `owner` role may upload, replace or delete the key: Core has no account role "admin". Every active member is notified, and the audit entry names the member who acted | `ccc131d1` | on production since 2026-12-22 (deploy run `51068824663`, started 13:24Z) |
-| A7.2 | Each key in the keys response has `fingerprint` and `uploadedAt`. A stored key Core cannot read is answered without a `fingerprint`, never left out. `subscriberKeys` in `Contracts/shield-envelope.json` holds both (`KP-SHIELD-02`), and Core's test keeps it equal to the live answer | `3902adab` | pushed, not deployed (2026-12-22) |
-| A7.3 | Provider → Subscribers and the MCP tool `zekt_list_subscribers` show each consumer's fingerprint and upload date, only on an active subscription | `3902adab` | pushed, not deployed (2026-12-22) |
+| A7.2 | Each key in the keys response has `fingerprint` and `uploadedAt`. A stored key Core cannot read is answered without a `fingerprint`, never left out. `subscriberKeys` in `Contracts/shield-envelope.json` holds both (`KP-SHIELD-02`), and Core's test keeps it equal to the live answer | `3902adab` | on production since 2026-12-22 (with `d14116c9`, deploy run `51187067380`) |
+| A7.3 | Provider → Subscribers and the MCP tool `zekt_list_subscribers` show each consumer's fingerprint and upload date, only on an active subscription | `3902adab` | on production since 2026-12-22 (with `d14116c9`, deploy run `51187067380`) |
 
 **Where this stands (2026-12-04).** Core's side of Phases 1–6 is built and committed on zektMainWeb's local `main`, `61de5a49` … `02b6671a`, pushed to `origin/main` on 2026-12-04, and **on production since 2026-12-04 15:05Z** (promoted `8bb4f39c`, run `47361010209`). Full suites green: node 1,246; .NET 8,439. Every mutation tagged on the touched properties went red: KP-ACTION-12 (5), KP-ORCH-02 (5), KP-ORCH-06 (2).
 
@@ -1324,7 +1370,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 4 | **3.6.0** | `sec/187-p4` (`fef45ac`), merged as #18 `474f415` | `src/step-outputs.ts`: field charset, collisions written for neither (Q5), reserved names, JSON values (Q4), non-object outputs skipped; the `step_outputs` output and the `mask-step-outputs` input; standard-path summary escaped (L9) | now: Core is on production. zekt-docs' side of A4.4 is already met: its live `main` at `eef0bba` has no `${{ }}` inside any `run:` script and writes only single-line values to `GITHUB_OUTPUT`, so no change was needed (zekt-docs session, 2026-12-04). **Released 3.6.0, broken; working from 3.7.1** |
 | 6 | 3.7.0 | `sec/187-p6` (`df71679`), merged as #19 `f7fef96` | `zekt-api-url` defaults to `https://api.zekt.dev` | **Released 3.7.0, broken; working from 3.7.1.** The default host `api.zekt.dev` is verified end to end (run `47575481910`) |
 | 7a | **3.9.2** | `claude/sec-187-p7a-c2ff3a`, cut from `efacebd` (3.9.1) | Keys parsed and checked, fingerprints logged, the key request on the shared client. See "Phase 7a" below | **Released 3.9.2** ([#32](https://github.com/zekt-dev-org/zekt-action/pull/32), merged as `27f6f31`), after Core's `468317a8` reached production (R3) |
-| 7b | **3.9.3** | `claude/sec-187-p7b`, cut from `27f6f31` (3.9.2) | `shield-key-pins`, and the cross-check of Zekt's fingerprint. See "Phase 7b" below | **Not merged. Waits for Core `3902adab` on production (R3)** |
+| 7b | **3.9.3** | `claude/sec-187-p7b`, cut from `27f6f31` (3.9.2) | `shield-key-pins`, and the cross-check of Zekt's fingerprint. See "Phase 7b" below | **Released 3.9.3** ([#34](https://github.com/zekt-dev-org/zekt-action/pull/34), merged as `ad58ff1`), after Core's `3902adab` reached production (R3) |
 | 7c | — | — | Not started | — |
 
 **Phase 7a, built and released 2026-12-22 (3.9.2).** [#32](https://github.com/zekt-dev-org/zekt-action/pull/32) merged as `27f6f31` at 18:31Z, after Core's half was on production.
@@ -1345,7 +1391,8 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - **Not verified:** that Zekt's Shield page shows the consumer the fingerprint the live run logged. The two computations are tested against the same fixture.
 - **When this reaches `main`:** Core removes `awaiting` for `shield-envelope.json` in `tests/contract-fixture-copies.test.mjs` (its `docs/pending-checks.md`).
 
-**Phase 7b, built 2026-12-22 (3.9.3).** Pushed as `claude/sec-187-p7b`. Not merged or released.
+**Phase 7b, built and released 2026-12-22 (3.9.3).** [#34](https://github.com/zekt-dev-org/zekt-action/pull/34) merged as `ad58ff1` at 22:40Z, after Core's half was on production.
+- **Release.** Tag `v3.9.3` at `ad58ff1`; release run `51189175605` succeeded; `v3` points to the same commit.
 - **Pins** (`src/shield-pins.ts`). As § 11.3 says, and where it says nothing:
   - A line that is not a pin fails the step before anything is contacted. So do two different pins for one consumer: a run
     that needs the old and the new key at once during a rotation is not supported.
@@ -1355,7 +1402,8 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
   that is left out is not an error: Core leaves it out for a key it cannot read, and did not send it before A7.2.
 - **What a pin does not do** is stated in SECURITY.md: Q10's "Warn" means a recipient Zekt adds without a pin still gets
   the payload.
-- **Not verified:** CI on GitHub, and a real run with pins.
+- **A real Shield run without pins passed on it** (2026-12-23): `zekt-provider-example-repo` run `51284117864`.
+- **Not verified:** a real run with pins.
 - **When this reaches `main`:** Core removes `awaiting` for `shield-envelope.json` in `tests/contract-fixture-copies.test.mjs`
   (its `docs/pending-checks.md`).
 
