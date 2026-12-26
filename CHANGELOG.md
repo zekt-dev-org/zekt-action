@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.9.4] - 2026-12-23
+## [3.9.4] - 2026-12-26
 
 **With `shield: true`, the encrypted payload can be bound to its event: Shield envelope version 2** (spec 187 Phase 7c). A consumer gets version 2 only after its owner has turned it on in Zekt. Until every consumer of an event has, the action sends the same version 1 envelope as before.
 

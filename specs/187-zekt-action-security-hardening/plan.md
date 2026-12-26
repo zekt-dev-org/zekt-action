@@ -10,7 +10,8 @@ place, and the plan is never copied into Core.
 **Status:** 🚧 **In progress** (*amended 2026-12-22; this line used to say "Draft for discussion. Nothing is built and
 nothing is authorised"*). Phases 0–6 are released and on production. Phase 7a is released as 3.9.2, with Core's half on
 production (§ 15). Phase 7b is released as 3.9.3, also with Core's half on
-production. Phase 7c is built as 3.9.4 and not merged: it waits for Core's half on production (*amended 2026-12-23*).
+production. Phase 7c is merged as 3.9.4 and not released, with Core's half on
+production (*amended 2026-12-26*).
 - § 2 sets the rules every phase follows.
 - § 3 fixes the version scheme.
 - §§ 4–11 hold one phase per finding.
@@ -1280,7 +1281,7 @@ session gave it for this section.
 | A7.4 | Only the `owner` role may upload, replace or delete the key: Core has no account role "admin". Every active member is notified, and the audit entry names the member who acted | `ccc131d1` | on production since 2026-12-22 (deploy run `51068824663`, started 13:24Z) |
 | A7.2 | Each key in the keys response has `fingerprint` and `uploadedAt`. A stored key Core cannot read is answered without a `fingerprint`, never left out. `subscriberKeys` in `Contracts/shield-envelope.json` holds both (`KP-SHIELD-02`), and Core's test keeps it equal to the live answer | `3902adab` | on production since 2026-12-22 (with `d14116c9`, deploy run `51187067380`) |
 | A7.3 | Provider → Subscribers and the MCP tool `zekt_list_subscribers` show each consumer's fingerprint and upload date, only on an active subscription | `3902adab` | on production since 2026-12-22 (with `d14116c9`, deploy run `51187067380`) |
-| A7.6–A7.12 | The version 2 contract, `envelopeVersions` in the keys response, decrypt steps that read both versions, the owner's switch, its display to providers and the version on a delivery. § 11.4 holds the amendments. `a85c1ac7` adds `v2.stepOutputEventType` to the fixture | `36fb14c4`, `a85c1ac7` | pushed, not known to be on production (2026-12-23) |
+| A7.6–A7.12 | The version 2 contract, `envelopeVersions` in the keys response, decrypt steps that read both versions, the owner's switch, its display to providers and the version on a delivery. § 11.4 holds the amendments. `a85c1ac7` adds `v2.stepOutputEventType` to the fixture | `36fb14c4`, `a85c1ac7` | on production since 2026-12-23 (with `005ec15d`, deploy run `51354168549`) |
 
 **Where this stands (2026-12-04).** Core's side of Phases 1–6 is built and committed on zektMainWeb's local `main`, `61de5a49` … `02b6671a`, pushed to `origin/main` on 2026-12-04, and **on production since 2026-12-04 15:05Z** (promoted `8bb4f39c`, run `47361010209`). Full suites green: node 1,246; .NET 8,439. Every mutation tagged on the touched properties went red: KP-ACTION-12 (5), KP-ORCH-02 (5), KP-ORCH-06 (2).
 
@@ -1391,7 +1392,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 | 6 | 3.7.0 | `sec/187-p6` (`df71679`), merged as #19 `f7fef96` | `zekt-api-url` defaults to `https://api.zekt.dev` | **Released 3.7.0, broken; working from 3.7.1.** The default host `api.zekt.dev` is verified end to end (run `47575481910`) |
 | 7a | **3.9.2** | `claude/sec-187-p7a-c2ff3a`, cut from `efacebd` (3.9.1) | Keys parsed and checked, fingerprints logged, the key request on the shared client. See "Phase 7a" below | **Released 3.9.2** ([#32](https://github.com/zekt-dev-org/zekt-action/pull/32), merged as `27f6f31`), after Core's `468317a8` reached production (R3) |
 | 7b | **3.9.3** | `claude/sec-187-p7b`, cut from `27f6f31` (3.9.2) | `shield-key-pins`, and the cross-check of Zekt's fingerprint. See "Phase 7b" below | **Released 3.9.3** ([#34](https://github.com/zekt-dev-org/zekt-action/pull/34), merged as `ad58ff1`), after Core's `3902adab` reached production (R3) |
-| 7c | **3.9.4** | `claude/sec-187-p7c`, cut from `ad58ff1` (3.9.3) | Envelope version 2 and `shield-envelope-version`. See "Phase 7c" below | **Not merged** ([#36](https://github.com/zekt-dev-org/zekt-action/pull/36)). **Waits for Core `a85c1ac7` on production (R3)** |
+| 7c | **3.9.4** | `claude/sec-187-p7c`, cut from `ad58ff1` (3.9.3) | Envelope version 2 and `shield-envelope-version`. See "Phase 7c" below | **Merged, not released** ([#36](https://github.com/zekt-dev-org/zekt-action/pull/36), merged as `af51d8d`), after Core's `a85c1ac7` reached production (R3) |
 
 **Phase 7a, built and released 2026-12-22 (3.9.2).** [#32](https://github.com/zekt-dev-org/zekt-action/pull/32) merged as `27f6f31` at 18:31Z, after Core's half was on production.
 - **Release.** Tag `v3.9.2` at `27f6f31`, on the owner's instruction. Release run `51138446057` succeeded; `v3` points to `27f6f31`; Latest; attestations verify. It is the first immutable release.
@@ -1427,7 +1428,7 @@ Phase 6 stays **3.7.0**, which keeps Core's `releases` entry `from: "3.7.0"` cor
 - **When this reaches `main`:** Core removes `awaiting` for `shield-envelope.json` in `tests/contract-fixture-copies.test.mjs`
   (its `docs/pending-checks.md`).
 
-**Phase 7c, built 2026-12-23 (3.9.4).** [#36](https://github.com/zekt-dev-org/zekt-action/pull/36), from `claude/sec-187-p7c`. Not merged or released.
+**Phase 7c, built 2026-12-23 and merged 2026-12-26 (3.9.4).** [#36](https://github.com/zekt-dev-org/zekt-action/pull/36) merged as `af51d8d` at 18:21Z, after Core's half was on production. Not released yet.
 - **Which version is sent** (`src/shield-version.ts`). As § 11.4 says, and where it says nothing:
   - A missing or malformed `envelopeVersions` means version 1 only.
   - Every key Zekt returns must list 2, also when it returns two for one consumer.
