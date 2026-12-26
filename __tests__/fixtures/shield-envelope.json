@@ -1,5 +1,5 @@
 {
-  "description": "The Shield wire contract between zekt-action and Core. zekt-action posts the envelope as the event payload; Core detects it by its type, forwards it unchanged as client_payload.zekt.payload, and never reads the other fields. Each recipient key is the Zekt customer id that POST /api/shield/keys returns as consumerId. The values are illustrative: the wrapped key was made for the public key below, whose private half is not kept. fingerprints names each public key as both sides compute it: SHA256: and upper-case hex, two digits per byte separated by colons, over the DER of the key's SubjectPublicKeyInfo. In subscriberKeys, fingerprint is Core's own computation of the same name, for zekt-action to check its own against, and is left out for a stored key Core cannot read; uploadedAt is when the consumer last uploaded the key. zekt-action keeps a byte-identical copy in __tests__/fixtures/. KP-SHIELD-02.",
+  "description": "The Shield wire contract between zekt-action and Core. zekt-action posts the envelope as the event payload; Core detects it by its type, forwards it unchanged as client_payload.zekt.payload, and reads no other field than version, which it records on the delivery. Each recipient key is the Zekt customer id that POST /api/shield/keys returns as consumerId. The values are illustrative: the wrapped key was made for the public key below, whose private half is not kept. fingerprints names each public key as both sides compute it: SHA256: and upper-case hex, two digits per byte separated by colons, over the DER of the key's SubjectPublicKeyInfo. In subscriberKeys, fingerprint is Core's own computation of the same name, for zekt-action to check its own against, and is left out for a stored key Core cannot read; uploadedAt is when the consumer last uploaded the key. envelopeVersions lists the versions the consumer declared it can decrypt; version 2 is sent only when every recipient lists 2. fields and envelope are version 1, which carries no version. v2 is version 2: aad is the base64 of the UTF-8 bytes of a JSON object holding aadFields in that order, without whitespace and every value a string, and those bytes are the AES-GCM additional authenticated data; a step output, which is every event sent with an orchestration_step_ref, holds stepOutputAadFields instead, and its eventType is stepOutputEventType whatever the event was sent as, because whoever reads a step's output is not told that. It never names the provider's repository, which a consumer is not told. contentKey is the AES key of the v2 envelope, in the clear so that both sides can decrypt it to plaintext; it protects nothing. zekt-action keeps a byte-identical copy in __tests__/fixtures/. KP-SHIELD-02.",
   "type": "zekt-shield-envelope",
   "fields": ["type", "iv", "authTag", "ciphertext", "recipients"],
   "recipientKeyPattern": "^cust-\\d{6,}$",
@@ -18,11 +18,31 @@
         "consumerId": "cust-000003",
         "publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmIQnmyrNQOpIhCnlpTGN\n80cyzWAGqnUyJipnL+LaFJLmGTYCXTGbAVgWsD3I2kwrGmDPjDfEQXLbp8gFSUzt\nHwb8T/oZbfbMGE2XgVJquKD/PDBqENrvTWxY1Fbqyfd4ah7dEU0Ac7Hgl1Czqg15\navbE382/9HuBhWK4yOlZmFHA4oEfYtRTZxLhZLAL+cpJWpWOt7Tz+R5iOU7BJY6y\niBcV96cdsea4CBCZEO9jTxFB7SsdcdKao5v9i3cpzETla+WnBRqsd8+QXnONcAzR\nz65k3g2njfdilh+nKHhtmm53KA2Q2QQ3cpfCG/XSXXgBuNorBSaXzra5efph83d8\njQIDAQAB\n-----END PUBLIC KEY-----\n",
         "fingerprint": "SHA256:E7:B4:38:6E:06:3E:72:7C:42:6B:70:FB:02:93:54:F2:5A:2B:AA:37:50:C5:45:34:38:E5:81:EB:AA:E0:8C:84",
-        "uploadedAt": "2026-11-27T09:00:00Z"
+        "uploadedAt": "2026-11-27T09:00:00Z",
+        "envelopeVersions": [1]
       }
     ]
   },
   "fingerprints": {
     "cust-000003": "SHA256:E7:B4:38:6E:06:3E:72:7C:42:6B:70:FB:02:93:54:F2:5A:2B:AA:37:50:C5:45:34:38:E5:81:EB:AA:E0:8C:84"
+  },
+  "v2": {
+    "fields": ["type", "version", "iv", "authTag", "aad", "ciphertext", "recipients"],
+    "aadFields": ["eventType", "workflowRunId"],
+    "stepOutputAadFields": ["eventType", "workflowRunId", "stepId"],
+    "stepOutputEventType": "orchestration-step-output",
+    "envelope": {
+      "type": "zekt-shield-envelope",
+      "version": 2,
+      "iv": "GIwBB3lCTq30WNLE",
+      "authTag": "lE7FXVz07U6w4a8Zs2ON3g==",
+      "aad": "eyJldmVudFR5cGUiOiJyZWxlYXNlLXB1Ymxpc2hlZCIsIndvcmtmbG93UnVuSWQiOiI0NzM1NTcyNDg1OSJ9",
+      "ciphertext": "mhwgZfxQzKWN0vwff245aQiF1VLY8rDCc1X73+jfOFBuCco=",
+      "recipients": {
+        "cust-000003": "TsRLmChKMRGbcCu3dnxa+5S8KvTw4eSI6fMXcVXGz9yQVum5pB09DYEO/O5HL76/jTlYr79rowSC7ugDs9lf6GH0MS3okqL4P4OzuEnhEjbHKu3kcdRQILUjEBB4DHpISBpb/BwIwrqxMDZI3TXMheySnG2r1hrsY9H7O4ObxkoqOdSCkDsmPvPBG6G5sABAZ/7OHK8zOwurP426v0ModVxA/vq9bkVsIqZH7Q6RmpThYZ95fHeIiQ1Dg3iq1F9nksUMn4+qb7chjl46Gpv83rUW3R8WS238RO9l1htL5DTSl5HJ2yIgyvhNaWPK3BLIJhGGeIjALoLbhZgV4TppFg=="
+      }
+    },
+    "contentKey": "wCXmSMii1ImMl76gCCLxoAa87tvoPTkNCHlBsz3WPNE=",
+    "plaintext": "{\"release\":\"2.4.0\",\"note\":\"åäö\"}"
   }
 }

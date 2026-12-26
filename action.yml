@@ -39,6 +39,14 @@ inputs:
       whose key has another fingerprint fails the step before anything is sent. A consumer
       without a pin, and a pin whose consumer has no key, only warn. Unset: no key is pinned.
     required: false
+  shield-envelope-version:
+    description: >
+      With shield: true, the envelope version to send (v3.9.4+). Version 2 binds the encrypted
+      payload to its event type and run. auto sends version 2 when every consumer has declared
+      in Zekt that it can decrypt it, otherwise version 1. 1 always sends version 1. 2 fails the
+      step before anything is sent when a consumer has not declared it. Any other value fails.
+    required: false
+    default: 'auto'
   orchestration-api-url:
     description: >
       Zekt API URL for orchestration endpoints (defaults to https://www.zekt.dev). The run's OIDC

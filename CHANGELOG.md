@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.4] - 2026-12-23
+
+**With `shield: true`, the encrypted payload can be bound to its event: Shield envelope version 2** (spec 187 Phase 7c). A consumer gets version 2 only after its owner has turned it on in Zekt. Until every consumer of an event has, the action sends the same version 1 envelope as before.
+
+### Added
+- **Envelope version 2.** It adds `version` and `aad` to the envelope. `aad` holds the event type and the workflow run id, plus the step id for an orchestration step output, and is authenticated with the payload. A consumer can therefore refuse an envelope that was taken from another event or run.
+- **`shield-envelope-version` input** (default `auto`). `auto` sends version 2 when every consumer has declared that it can decrypt it, otherwise version 1. `1` always sends version 1. `2` fails the step when a consumer has not declared version 2, naming each one, and no event is sent. Any other value fails the step before Zekt is contacted.
+- **The envelope version in the log.** When `auto` sends version 1, the line names each consumer that has not declared version 2.
+
 ## [3.9.3] - 2026-12-22
 
 **With `shield: true`, you can pin the consumer keys you accept** (spec 187 Phase 7b). Without the new input, nothing changes in what the action encrypts or sends.

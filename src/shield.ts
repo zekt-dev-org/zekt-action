@@ -7,6 +7,8 @@ import {
   ShieldKeysRequest,
   ShieldKeysResponse,
   ShieldEnvelope,
+  ShieldEnvelopeV2,
+  ShieldEventBinding,
 } from './types.js';
 
 /** At most this much of an error body is logged or thrown: enough to diagnose, never a whole page (spec 187, L8). */
@@ -127,6 +129,12 @@ function keyFingerprint(key: crypto.KeyObject): string {
   return `SHA256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0').toUpperCase()).join(':')}`;
 }
 
+/** The authenticated bytes: this key order, no whitespace, UTF-8. The consumer reads them back from the envelope. */
+function bindingBytes({ eventType, workflowRunId, stepId }: ShieldEventBinding): Buffer {
+  // JSON.stringify leaves an undefined stepId out.
+  return Buffer.from(JSON.stringify({ eventType, workflowRunId, stepId }), 'utf-8');
+}
+
 /**
  * Encrypt payload using hybrid encryption:
  *   1. AES-256-GCM encrypts the payload once (no size ceiling).
@@ -134,12 +142,16 @@ function keyFingerprint(key: crypto.KeyObject): string {
  * Every key is checked first: its format and size, Zekt's fingerprint against the action's own, and the caller's pins.
  * Fails fast on any key it refuses and any per-consumer wrap failure — partial encryption would
  * leave some consumers unable to decrypt.
+ *
+ * With `boundTo` the envelope is version 2: those values are authenticated with the payload, so the envelope cannot be
+ * passed off as another event's. Without it, version 1. The shared fixture pins both (KP-SHIELD-02).
  */
 export async function encryptPayload(
   payload: unknown,
   consumerKeys: ConsumerKey[],
-  pins?: ShieldKeyPins
-): Promise<ShieldEnvelope> {
+  pins?: ShieldKeyPins,
+  boundTo?: ShieldEventBinding
+): Promise<ShieldEnvelope | ShieldEnvelopeV2> {
   if (!consumerKeys || consumerKeys.length === 0) {
     throw new Error('No consumer keys provided for encryption');
   }
@@ -170,6 +182,10 @@ export async function encryptPayload(
 
   // 2. AES-256-GCM encrypt the payload once
   const cipher = crypto.createCipheriv('aes-256-gcm', aesKey, iv);
+  const aad = boundTo && bindingBytes(boundTo);
+  if (aad) {
+    cipher.setAAD(aad);
+  }
   const ciphertext = Buffer.concat([cipher.update(payloadBuffer), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
@@ -193,10 +209,13 @@ export async function encryptPayload(
     }
   }
 
-  const envelope: ShieldEnvelope = {
+  // The key order of both versions is the fixture's.
+  const envelope: ShieldEnvelope | ShieldEnvelopeV2 = {
     type: 'zekt-shield-envelope',
+    ...(aad && { version: 2 as const }),
     iv: iv.toString('base64'),
     authTag: authTag.toString('base64'),
+    ...(aad && { aad: aad.toString('base64') }),
     ciphertext: ciphertext.toString('base64'),
     recipients,
   };
